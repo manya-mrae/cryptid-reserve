@@ -1,0 +1,14 @@
+{
+  "name": "cryptid-reserve-contract-tests",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Teacher-owned contract tests. Run against any server: BASE_URL=http://127.0.0.1:3000 npm test (the server must run with TEST_MODE=1).",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 --test-reporter=spec \"*.test.js\""
+  },
+  "dependencies": {
+    "ajv": "^8.20.0",
+    "yaml": "^2.9.1"
+  }
+}

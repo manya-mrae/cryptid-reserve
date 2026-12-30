@@ -1,0 +1,22 @@
+{
+  "name": "cryptid-reserve-client",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "node --env-file-if-exists=../.env dev-server.js",
+    "test": "node scripts/test.js",
+    "progress": "node scripts/progress.js"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "^21.0.1",
+    "swagger-ui-dist": "^5.33.1",
+    "yaml": "^2.9.1"
+  },
+  "dependencies": {
+    "lit": "^3.3.3"
+  }
+}

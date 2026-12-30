@@ -1,0 +1,184 @@
+[
+  {
+    "issue": "04-10",
+    "name": "request-flow",
+    "week": 4,
+    "required": true,
+    "title": "The flow of a request in Express"
+  },
+  {
+    "issue": "04-20",
+    "name": "login",
+    "week": 4,
+    "required": true,
+    "title": "Login, tokens and middleware"
+  },
+  {
+    "issue": "04-30",
+    "name": "database",
+    "week": 4,
+    "required": true,
+    "title": "Move the user to MongoDB"
+  },
+  {
+    "issue": "04-40",
+    "name": "register",
+    "week": 4,
+    "required": true,
+    "title": "Register new users"
+  },
+  {
+    "issue": "04-50",
+    "name": "reserve",
+    "week": 4,
+    "required": true,
+    "title": "Reserve and habitats"
+  },
+  {
+    "issue": "04-60",
+    "name": "place",
+    "week": 4,
+    "required": false,
+    "title": "Move the reserve on the map"
+  },
+  {
+    "issue": "04-70",
+    "name": "rename-habitat",
+    "week": 4,
+    "required": false,
+    "title": "Rename a habitat"
+  },
+  {
+    "issue": "05-10",
+    "name": "creatures-read",
+    "week": 5,
+    "required": true,
+    "title": "Read creatures"
+  },
+  {
+    "issue": "05-20",
+    "name": "adopt",
+    "week": 5,
+    "required": true,
+    "title": "Adopt a creature"
+  },
+  {
+    "issue": "05-30",
+    "name": "state",
+    "week": 5,
+    "required": true,
+    "title": "Hunger and mood"
+  },
+  {
+    "issue": "05-35",
+    "name": "test-it",
+    "week": 5,
+    "required": true,
+    "title": "Test your own code"
+  },
+  {
+    "issue": "05-40",
+    "name": "feed",
+    "week": 5,
+    "required": true,
+    "title": "Feed a creature"
+  },
+  {
+    "issue": "05-50",
+    "name": "manage",
+    "week": 5,
+    "required": true,
+    "title": "Rename and release"
+  },
+  {
+    "issue": "05-60",
+    "name": "move",
+    "week": 5,
+    "required": false,
+    "title": "Move a creature"
+  },
+  {
+    "issue": "06-05",
+    "name": "server-architecture",
+    "week": 6,
+    "required": true,
+    "title": "The server's architecture"
+  },
+  {
+    "issue": "06-10",
+    "name": "smhi",
+    "week": 6,
+    "required": true,
+    "title": "Weather from SMHI"
+  },
+  {
+    "issue": "06-20",
+    "name": "cache",
+    "week": 6,
+    "required": true,
+    "title": "Caching, timeouts and fallback"
+  },
+  {
+    "issue": "06-30",
+    "name": "hub-connect",
+    "week": 6,
+    "required": true,
+    "title": "Connect to the hub"
+  },
+  {
+    "issue": "06-40",
+    "name": "leaderboard",
+    "week": 6,
+    "required": true,
+    "title": "The hub's leaderboard"
+  },
+  {
+    "issue": "10-05",
+    "name": "docker",
+    "week": 10,
+    "required": true,
+    "title": "Run your server in Docker"
+  },
+  {
+    "issue": "10-10",
+    "name": "deploy",
+    "week": 10,
+    "required": true,
+    "title": "Put your reserve on its own server"
+  },
+  {
+    "issue": "10-15",
+    "name": "go-live",
+    "week": 10,
+    "required": true,
+    "title": "Take your reserve with you, and close the door"
+  },
+  {
+    "issue": "10-20",
+    "name": "spot",
+    "week": 10,
+    "required": false,
+    "title": "Spot rare creatures, and keep your trophies"
+  },
+  {
+    "issue": "10-30",
+    "name": "let-out",
+    "week": 10,
+    "required": false,
+    "title": "Let one of your creatures out into the wilderness"
+  },
+  {
+    "issue": "10-40",
+    "name": "catch",
+    "week": 10,
+    "required": false,
+    "title": "Catch a creature in the wilderness"
+  },
+  {
+    "issue": "10-50",
+    "name": "architecture",
+    "week": 10,
+    "required": true,
+    "title": "The architecture of your reserve"
+  }
+]

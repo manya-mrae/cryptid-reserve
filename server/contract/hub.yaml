@@ -1,0 +1,436 @@
+openapi: 3.1.0
+info:
+  title: Cryptid Hub
+  version: 0.1.0
+  description: |
+    The hub is the shared world of all reserves. A student's **server** talks to it; a browser never does. Every call
+    carries `Authorization: Bearer <HUB_TOKEN>`; the token identifies one reserve. All paths are below `/hub/v1`.
+
+    Each student has two tokens. The one for the machine in production is the reserve everybody sees. The **dev**
+    token is for the server on the student's own computer: a reserve of its own that only its own server sees in
+    `/atlas` and `/events`, and that is never on `/leaderboard`. In the wilderness it is a sandbox: a catch answers as
+    usual, but the creature stays for everybody else (it is only gone from the dev reserve's own `/wilderness`), and a
+    creature it lets out is seen and caught by that dev reserve only. The answers have the same form for both tokens.
+
+    Errors: `{ "error": { "code": "...", "message": "..." } }`. `400` is the wrong shape (not JSON, a missing,
+    unknown or mistyped field), `422` a broken value rule with its own `error.code`. Order of checks: `401`,
+    `400`, `404`, `422`, `409`, `429` where several apply (a ping that comes too soon is refused after its body checks).
+servers:
+  - url: /hub/v1
+security:
+  - bearer: []
+paths:
+  /reserve:
+    put:
+      summary: Ping with the reserve's current state
+      description: |
+        The token says which reserve this is. Send every two minutes and at start. The reserve is **active** while pings arrive, **inactive** (greyed out)
+        after 10 minutes of silence and **removed** after 14 days; a new ping brings it back. At most one ping per 30
+        seconds (`429 too_many_pings`, with `Retry-After`). The location must be inside Sweden
+        (lat 55.0 to 69.1, lon 10.9 to 24.2, else `422 invalid_location`) and rounded to 0.1 degrees
+        (`422 location_not_rounded`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Ping' }
+      responses:
+        '200':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, reserveId, nextPingInSeconds]
+                properties:
+                  status: { type: string, enum: [active] }
+                  reserveId: { type: string, description: "The reserve's id at the hub, the same as in the atlas." }
+                  nextPingInSeconds: { type: integer }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '422':
+          description: |
+            A value rule is broken: `invalid_name`, `invalid_location`, `location_not_rounded`, `too_many_creatures`
+            (more than 50), `unknown_species`, `invalid_strength` (0 to 100), `invalid_mood`, `invalid_age` (0 to
+            3650), `invalid_weather`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /atlas:
+    get:
+      summary: All reserves that are not removed or hidden
+      responses:
+        '200':
+          description: The reserves, oldest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reserveId, reserves]
+                properties:
+                  reserveId: { type: string, description: "The caller's own reserve: the one its token belongs to." }
+                  reserves:
+                    type: array
+                    items: { $ref: '#/components/schemas/AtlasReserve' }
+        '401': { $ref: '#/components/responses/Error' }
+  /leaderboard:
+    get:
+      summary: Every reserve with its numbers and its place in each column
+      description: |
+        All reserves in the atlas, best verified place first. Each has its numbers (`stats`) and its place in each
+        column (`ranks`, 1 is the best; equal numbers share a place and the next is skipped: 1, 2, 2, 4).
+
+        *Verified* columns are what the hub has seen itself: `connectedSince` (the first ping, the earliest is
+        best), `uptime` (the share of the last 168 hours that had at least one ping), `catches`, `releases` and
+        `trophies` (counted by the hub when they happen). *Reported* columns come from the pings, as the
+        student's server tells it: `creatures`, `strength` (the sum), `species` (how many different), `oldestDays`
+        (from the latest ping) and `care` (the share of the creatures listed in the pings of the last 168 hours that
+        were `content`; `null` without any creatures, and then last).
+
+        There is no place over all ten columns: a reserve's own word must not lift it on what the hub has seen. Instead
+        `scores.verified` is the mean of the five verified places, and `scores.reported` the mean of the five reported
+        ones with `care` counted twice. `ranks.verified` and `ranks.reported` are the places by those scores (the
+        lowest best).
+
+        `creatures` lists the ten strongest and the ten oldest creatures in all reserves.
+      responses:
+        '200':
+          description: The leaderboard, computed now
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Leaderboard' }
+        '401': { $ref: '#/components/responses/Error' }
+  /events:
+    get:
+      summary: The event log
+      description: Without `since`, the newest `limit` events (oldest first). With `since`, the events after that id.
+      parameters:
+        - { name: since, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200':
+          description: Events and the id to pass as `since` next time
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [events, latestId]
+                properties:
+                  events:
+                    type: array
+                    items: { $ref: '#/components/schemas/Event' }
+                  latestId: { type: integer }
+        '401': { $ref: '#/components/responses/Error' }
+  /wilderness:
+    get:
+      summary: Every free creature in the wilderness
+      responses:
+        '200':
+          description: The creatures, with where they are now
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [creatures]
+                properties:
+                  creatures:
+                    type: array
+                    items: { $ref: '#/components/schemas/WildCreature' }
+        '401': { $ref: '#/components/responses/Error' }
+    post:
+      summary: Let a creature out into the wilderness
+      description: At most 5 of a reserve's creatures can be out at once (`422 release_limit`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Release' }
+      responses:
+        '201':
+          description: Released
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [wildId]
+                properties:
+                  wildId: { type: integer }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '422':
+          description: '`invalid_name`, `unknown_species`, `invalid_strength`, `invalid_born_at`, `release_limit`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /wilderness/{wildId}/catch:
+    post:
+      summary: Catch a creature
+      description: |
+        Atomic: of two reserves that catch at the same moment, one wins. Asking again from the winning reserve gives the
+        same answer (idempotent), so a server that lost its own write can retry. The student's server checks its own
+        adoption rules first and creates the creature from the answer.
+      parameters:
+        - { name: wildId, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: The creature is yours
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Caught' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409':
+          description: '`already_caught`: another reserve was first'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: '`not_catchable`: the rare creatures can only be spotted'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /wilderness/{wildId}/spot:
+    post:
+      summary: Note a rare creature as seen (a trophy)
+      description: |
+        Only the six rare species can be spotted. A reserve gets one trophy per species, with the place and the time of
+        its first sighting. Spotting the same species again changes nothing and answers `new: false`. A trophy takes no
+        habitat place.
+      parameters:
+        - { name: wildId, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: The trophy
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Trophy' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422':
+          description: '`not_spottable`: an ordinary creature, catch it instead'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer }
+  responses:
+    Error:
+      description: An error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+    SpeciesId:
+      type: string
+      description: Ordinary species can be caught; the six rare ones (`norrskensvarg`, `stjarnuggla`, `regnbagsgadda`, `frostalg`, `dimrav`, `manmal`) only spotted.
+    Location:
+      type: object
+      additionalProperties: false
+      required: [lat, lon]
+      properties:
+        lat: { type: number }
+        lon: { type: number }
+    Weather:
+      type: object
+      additionalProperties: false
+      required: [condition, temperatureC, windMs]
+      properties:
+        condition: { type: string, enum: [clear, overcast, mist, rain, snow] }
+        temperatureC: { type: number }
+        windMs: { type: number }
+    PingCreature:
+      type: object
+      additionalProperties: false
+      required: [name, speciesId, strength, mood, ageDays]
+      properties:
+        name: { type: string, description: 1 to 30 characters }
+        speciesId: { type: string, enum: [nacken, skogsra, lindorm, backahast] }
+        strength: { type: integer, description: 0 to 100 }
+        mood: { type: string, enum: [content, calm, restless] }
+        ageDays: { type: integer, description: 'Whole days since the creature was adopted or born, 0 to 3650' }
+    Ping:
+      type: object
+      additionalProperties: false
+      required: [name, location, creatures]
+      properties:
+        name: { type: string, description: 1 to 40 characters }
+        location: { $ref: '#/components/schemas/Location' }
+        creatures:
+          type: array
+          description: At most 50
+          items: { $ref: '#/components/schemas/PingCreature' }
+        weather: { $ref: '#/components/schemas/Weather' }
+    AtlasReserve:
+      type: object
+      required: [reserveId, name, location, status, lastSeenAt, creatures, weather, trophies]
+      properties:
+        reserveId: { type: string }
+        name: { type: string }
+        location: { $ref: '#/components/schemas/Location' }
+        status: { type: string, enum: [active, inactive] }
+        lastSeenAt: { type: string, format: date-time }
+        creatures:
+          type: array
+          items: { $ref: '#/components/schemas/PingCreature' }
+        weather:
+          oneOf:
+            - { $ref: '#/components/schemas/Weather' }
+            - { type: 'null' }
+        trophies:
+          type: array
+          items: { type: string }
+    Leaderboard:
+      type: object
+      required: [reserveId, computedAt, windowHours, reserves, creatures]
+      properties:
+        reserveId: { type: string, description: "The caller's own reserve: the one its token belongs to." }
+        computedAt: { type: string, format: date-time }
+        windowHours: { type: integer, description: The hours that uptime and care are counted over (168). }
+        reserves:
+          type: array
+          items: { $ref: '#/components/schemas/LeaderboardRow' }
+        creatures:
+          type: object
+          required: [strongest, oldest]
+          properties:
+            strongest:
+              type: array
+              items: { $ref: '#/components/schemas/TopCreature' }
+            oldest:
+              type: array
+              items: { $ref: '#/components/schemas/TopCreature' }
+    LeaderboardRow:
+      type: object
+      required: [reserveId, name, status, location, stats, ranks, scores]
+      properties:
+        reserveId: { type: string }
+        name: { type: string }
+        status: { type: string, enum: [active, inactive] }
+        location: { $ref: '#/components/schemas/Location' }
+        stats:
+          type: object
+          required:
+            [connectedSince, uptime, catches, releases, trophies, creatures, strength, species, care, oldestDays]
+          properties:
+            connectedSince: { type: string, format: date-time }
+            uptime: { type: number, description: 0 to 1 }
+            catches: { type: integer }
+            releases: { type: integer }
+            trophies: { type: integer }
+            creatures: { type: integer }
+            strength: { type: integer }
+            species: { type: integer }
+            care: { type: ['number', 'null'], description: 0 to 1 }
+            oldestDays: { type: integer }
+        ranks:
+          type: object
+          description: The place in each column, and `verified` and `reported` (by `scores`).
+          required:
+            - verified
+            - reported
+            - connectedSince
+            - uptime
+            - catches
+            - releases
+            - trophies
+            - creatures
+            - strength
+            - species
+            - care
+            - oldestDays
+          additionalProperties: { type: integer }
+        scores:
+          type: object
+          required: [verified, reported]
+          properties:
+            verified: { type: number, description: The mean of the five verified places, two decimals }
+            reported: { type: number, description: The weighted mean of the five reported places, two decimals }
+    TopCreature:
+      type: object
+      required: [name, speciesId, strength, ageDays, reserveId, reserveName]
+      properties:
+        name: { type: string }
+        speciesId: { type: string }
+        strength: { type: integer }
+        ageDays: { type: integer }
+        reserveId: { type: string }
+        reserveName: { type: string }
+    Event:
+      type: object
+      required: [id, type, at, text]
+      properties:
+        id: { type: integer }
+        type:
+          type: string
+          enum:
+            - reserve.connected
+            - reserve.inactive
+            - reserve.removed
+            - wild.spawned
+            - wild.released
+            - wild.caught
+            - wild.expired
+            - wild.removed
+            - wild.appeared
+            - trophy.claimed
+        at: { type: string, format: date-time }
+        text: { type: string, description: A ready sentence in English for display }
+        reserveId: { type: string }
+        reserveName: { type: string }
+        wildId: { type: integer }
+        speciesId: { type: string }
+    WildCreature:
+      type: object
+      required: [id, name, speciesId, speciesName, strength, ageDays, position, near, origin, catchable]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        speciesId: { type: string }
+        speciesName: { type: string }
+        strength: { type: integer }
+        ageDays: { type: integer }
+        position: { $ref: '#/components/schemas/Location' }
+        near: { type: string, description: The named place it keeps to }
+        origin:
+          description: The name of the reserve that let it out, or null for one the hub made
+          type: [string, 'null']
+        catchable: { type: boolean }
+        info: { type: string, description: Only for the rare species }
+    Release:
+      type: object
+      additionalProperties: false
+      required: [name, speciesId, strength, bornAt]
+      properties:
+        name: { type: string }
+        speciesId: { type: string }
+        strength: { type: integer }
+        bornAt: { type: string, format: date-time, description: Must be in the past }
+    Caught:
+      type: object
+      required: [wildId, name, speciesId, strength, bornAt]
+      properties:
+        wildId: { type: integer }
+        name: { type: string }
+        speciesId: { type: string }
+        strength: { type: integer }
+        bornAt: { type: string, format: date-time }
+    Trophy:
+      type: object
+      required: [speciesId, near, at, new]
+      properties:
+        speciesId: { type: string }
+        near: { type: string }
+        at: { type: string, format: date-time }
+        new: { type: boolean }

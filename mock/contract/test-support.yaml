@@ -1,0 +1,137 @@
+openapi: 3.0.3
+info:
+  title: Cryptid Reserve test support
+  version: 0.1.0
+  description: |
+    Helpers that the contract tests use to get a known starting point and to move time without waiting. A server
+    offers them **only** when started with `TEST_MODE=1`; otherwise the paths answer `404`. The mock always offers
+    them. The contract tests use them. The client's development clock panel (a developer aid, shown only when the
+    server offers the hooks) uses them too; it reads `GET /info` (`testMode`) to know whether they exist.
+    The hooks (`/__reset`, `/__time`, `/__weather`, the frozen clock, the token generation and the refusal below) are
+    **delivered finished** in the student's skeleton (`test-support/`); the student only fills in `seed()`, which
+    `/__reset` calls (issue `04-30`). Before that, `/__reset` removes in-memory state only.
+    A server must **refuse to start** when `TEST_MODE=1` and `NODE_ENV=production`, because the hooks need no login
+    and can wipe the database.
+    With `TEST_MODE=1` the server works on a database of its own: the normal database name plus `_test`, filled with a
+    fresh copy of the normal database at every start. The hooks change only that copy, never the student's own data.
+    Until the first `/__reset` the clock stands still at the time the server started, so the copied creatures can be
+    moved forward with `/__time`.
+
+    All paths are below `/api`. These helpers need no login.
+servers:
+  - url: /api
+paths:
+  /__reset:
+    post:
+      summary: Remove all users and data and start from the seed state
+      description: |
+        Send an optional body `{"seed": "empty" | "demo"}` (default `empty`). The **demo seed** is the empty seed
+        plus 7 creatures in the three habitats, with hunger values spread between 0 and 90, so that a client has
+        something to show before the student has adopted anything; the mock starts with it, the contract tests
+        never use it. Afterwards the server holds only what a fresh start holds, the **seed state** (`empty`): user `owner` (id 1) with
+        password `owner`, and the reserve `Valley of Mists` at the default location (56.9 N, 14.8 E) with habitats
+        `Mossmyren` (id 1, bog), `Fjällsjön` (id 2, lake) and `Granskogen` (id 3, forest), no creatures, no sessions, and the weather back to its normal source. The weather is the **fixed default weather** (condition `clear`, 15 °C, 2 m/s, `source: mock`) until `/__weather` changes it,
+        never live SMHI, so tests do not depend on the network. The simulation clock is **frozen at
+        `2026-10-10T12:00:00Z`** (the time of the recorded SMHI fixture). The *mock* (not `TEST_MODE`) runs in real
+        time plus an offset that `/__reset` sets to zero; the two modes are different on purpose. A server using JWT must also make every
+        token issued before the reset invalid (for example by changing the signing secret or a generation counter),
+        because user ids restart at 1 and an old token must never authenticate as a new user.
+      operationId: testReset
+      security: []
+      responses:
+        '204': { description: Reset done. }
+  /__weather:
+    post:
+      summary: Fix the weather
+      description: |
+        The server reports exactly this weather, and the simulation uses it, until the next `/__reset`. This also
+        replaces the SMHI source, so tests do not depend on the network. The hook **bypasses the mapping from SMHI's
+        codes**: the values are taken as given. `GET /weather` then answers
+        with `source: test`, `observedAt` equal to the simulation clock's now and the reserve's location. With
+        `unavailable: true` the server instead answers `GET /weather` with `503` (`weather_unavailable`, `Retry-After`)
+        and the simulation keeps the last fixed weather.
+      operationId: testSetWeather
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              oneOf:
+                - required: [condition, temperatureC, windMs]
+                - required: [unavailable]
+              properties:
+                unavailable: { type: boolean, description: 'true makes GET /weather answer 503.' }
+                condition: { type: string, enum: [clear, overcast, mist, rain, snow] }
+                temperatureC: { type: number }
+                windMs: { type: number }
+      responses:
+        '204': { description: The weather is fixed. }
+        '400': { description: Wrong shape. }
+  /__time:
+    post:
+      summary: Move the simulation clock
+      description: |
+        The simulation (hunger growth) and `GET /weather` read time from this clock only. In
+        `TEST_MODE` the clock is **frozen**: it does not tick in real time, and moves only through this hook. The mock instead runs in real time plus an **offset**, which this hook adds to (`advanceMinutes`) or sets (`now`); its `/__reset` sets the offset back to zero. After
+        `/__reset` it stands at `2026-10-10T12:00:00Z`. Send either `advanceMinutes` to move the clock forward, or `now`
+        to set it. Exactly one of them (otherwise `400`). The new time never goes backwards between two resets
+        (`422`, `code = bad_time`).
+      operationId: testSetTime
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                advanceMinutes:
+                  { type: integer, description: '1 or more (a smaller integer is 422 bad_time).' }
+                now: { type: string, format: date-time }
+      responses:
+        '200':
+          description: The clock after the change.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [now]
+                properties:
+                  now: { type: string, format: date-time }
+        '400': { description: Wrong shape. }
+        '422': { description: Time would go backwards. }
+  /__coverage:
+    get:
+      summary: Which operations have been called (mock only, not part of the contract)
+      description: |
+        A development aid of the **mock**, not something a student's server must offer. It lists the operations of
+        `openapi.yaml` that have been answered by a route since the server started or since `/__reset`, with a
+        count. Requests that were refused before reaching a route (`401`, unknown paths) and the `/__` helpers are
+        not counted. The client's API page (`#/api`) shows it as "used" or "not yet"; when the path answers `404`
+        the page leaves that column out. Offered when the server runs as the mock or with `TEST_MODE=1`, or with
+        `COVERAGE=1`.
+      operationId: testCoverage
+      security: []
+      responses:
+        '200':
+          description: The operations called so far.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [since, operations]
+                properties:
+                  since: { type: string, format: date-time }
+                  operations:
+                    type: array
+                    items:
+                      type: object
+                      required: [method, path, count]
+                      properties:
+                        method: { type: string, example: GET }
+                        path: { type: string, example: '/creatures/{creatureId}' }
+                        count: { type: integer, example: 3 }

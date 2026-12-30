@@ -1,0 +1,161 @@
+habitat-art {
+  display: block;
+  max-width: 36rem;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+habitat-art svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+habitat-art .sky {
+  fill: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+habitat-art .far {
+  fill: color-mix(in srgb, var(--accent) 28%, var(--surface));
+}
+habitat-art .ground {
+  fill: color-mix(in srgb, var(--accent) 50%, var(--surface));
+}
+habitat-art .near {
+  fill: var(--accent);
+}
+habitat-art .water {
+  fill: color-mix(in srgb, #4a8fb5 55%, var(--surface));
+}
+habitat-art .trunk {
+  fill: color-mix(in srgb, #8a6a4a 70%, var(--surface));
+}
+habitat-art .reed,
+habitat-art .ripple {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+habitat-art .ripple {
+  stroke: var(--surface);
+  opacity: 0.7;
+}
+habitat-art .mist {
+  fill: var(--surface);
+  opacity: 0.55;
+}
+habitat-art .cloud {
+  fill: var(--surface);
+  opacity: 0.8;
+}
+habitat-art .drift {
+  animation: drift 9s ease-in-out infinite alternate;
+}
+habitat-art .drift.slow {
+  animation-duration: 14s;
+}
+habitat-art .reed {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: habitat-sway 4s ease-in-out infinite;
+}
+habitat-art .ripple {
+  animation: shimmer 3s ease-in-out infinite;
+}
+habitat-art .fly,
+habitat-art .glint {
+  fill: #ffe27a;
+  animation:
+    habitat-twinkle 2.6s ease-in-out infinite,
+    wander 7s ease-in-out infinite alternate;
+}
+habitat-art .glint {
+  fill: var(--surface);
+  animation: habitat-twinkle 3s ease-in-out infinite;
+}
+habitat-art .f2,
+habitat-art .g2 {
+  animation-delay: -1.3s;
+}
+habitat-art .f3 {
+  animation-delay: -2.4s;
+}
+habitat-art .leaf {
+  fill: #d9a441;
+  animation: fall 8s linear infinite;
+}
+habitat-art .l2 {
+  animation-delay: -4s;
+}
+@keyframes drift {
+  to {
+    transform: translateX(14px);
+  }
+}
+@keyframes habitat-sway {
+  50% {
+    transform: rotate(4deg);
+  }
+}
+@keyframes shimmer {
+  50% {
+    opacity: 0.2;
+    transform: translateX(3px);
+  }
+}
+@keyframes habitat-twinkle {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes wander {
+  to {
+    transform: translate(10px, -6px);
+  }
+}
+@keyframes fall {
+  to {
+    transform: translate(-16px, 60px) rotate(200deg);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  habitat-art * {
+    animation: none !important;
+  }
+}
+
+.with-art {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+}
+.with-art > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.with-art creature-art {
+  width: 9rem;
+  flex: none;
+}
+
+@media (max-width: 36rem) {
+  .with-art {
+    flex-direction: column;
+  }
+}
+
+/* The filter bar on the Habitats page: one button per type, the pressed one filled. */
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+}
+.filter button[aria-pressed='false'] {
+  background: transparent;
+  color: var(--accent);
+}

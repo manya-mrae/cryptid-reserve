@@ -1,0 +1,52 @@
+.map svg {
+  width: 100%;
+  max-width: 19rem;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.map-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap);
+  align-items: flex-start;
+}
+.map-wrap svg {
+  flex: 0 0 auto;
+}
+.map-side {
+  flex: 1 1 15rem;
+  min-width: 0;
+}
+.map .sea {
+  fill: var(--bg);
+}
+.map .grid {
+  stroke: var(--border);
+  stroke-width: 0.4;
+}
+.map .land {
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+.map .box {
+  fill: none;
+  stroke: var(--danger);
+  stroke-width: 0.8;
+  stroke-dasharray: 3 3;
+}
+.map .town {
+  fill: var(--muted);
+}
+.map .saved {
+  fill: var(--focus);
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}
+.map .pick {
+  fill: var(--danger);
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}

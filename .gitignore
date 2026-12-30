@@ -1,0 +1,25 @@
+node_modules/
+coverage/
+.env
+*.log
+*.pem
+.DS_Store
+
+# Browser-test snapshots (Playwright MCP)
+.playwright-mcp/
+dist/
+
+# Written by npm run progress
+progress.json
+
+# Cookie file from the curl examples (04-20)
+jar.txt
+
+# Written by the deploy job (10-10): the release tag, for /api/health
+version.env
+
+# Daily student progress (teacher/scripts/student-progress.py): snapshots, named page and log stay local
+teacher/progress/*
+!teacher/progress/history.json
+!teacher/progress/index.html
+!teacher/progress/README.md

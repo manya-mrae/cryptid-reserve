@@ -1,0 +1,224 @@
+.page {
+  max-width: 60rem;
+  margin-inline: auto;
+  padding: var(--space-m);
+}
+
+/* A view with a lot side by side (the leaderboard) marks itself `wide`; the other views keep their width. */
+.page:has(> .wide) {
+  max-width: 90rem;
+}
+
+.card {
+  padding: var(--space-m);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.stack {
+  display: grid;
+  grid-template-columns: minmax(
+    0,
+    1fr
+  ); /* a wide child (a long <select> option) must not widen the page */
+  gap: var(--gap);
+}
+
+.auth {
+  max-width: 24rem;
+  margin: var(--space-l) auto;
+}
+
+main:focus {
+  outline: none;
+}
+
+header.page {
+  max-width: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s) var(--gap);
+  align-items: center;
+  justify-content: space-between;
+  padding-block: var(--space-s);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+header.page strong {
+  font-size: 1.125rem;
+}
+
+header.page nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  align-items: center;
+}
+
+header.page nav a {
+  padding: 0.25rem 0.625rem;
+  border-radius: 0.3rem;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  opacity: 0.85;
+}
+
+header.page nav a:hover {
+  background: color-mix(in srgb, currentColor 15%, transparent);
+  opacity: 1;
+}
+
+header.page nav a[aria-current='page'] {
+  background: color-mix(in srgb, currentColor 22%, transparent);
+  opacity: 1;
+}
+
+header.page nav .muted {
+  color: inherit;
+  opacity: 0.8;
+  padding-inline: 0.375rem;
+}
+
+header.page nav button.secondary,
+header.page .menu-toggle,
+header.page theme-toggle button {
+  color: inherit;
+  border-color: color-mix(in srgb, currentColor 50%, transparent);
+}
+
+/* A narrow screen: the links and the day/night button sit behind a Menu button. */
+.menu-toggle {
+  display: none;
+}
+
+@media (max-width: 40rem) {
+  header.page .menu-toggle {
+    display: inline-block;
+  }
+
+  header.page nav,
+  header.page theme-toggle {
+    display: none;
+    flex-basis: 100%;
+  }
+
+  header.page[data-menu='open'] nav {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  header.page[data-menu='open'] theme-toggle {
+    display: block;
+  }
+
+  header.page nav a {
+    padding-block: 0.625rem;
+  }
+}
+.stack > h1,
+.stack > h2 {
+  margin-block: 0;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem var(--gap);
+  margin: 0;
+}
+dt {
+  color: var(--muted);
+}
+dd {
+  margin: 0;
+}
+
+.todo-box {
+  border-style: dashed;
+}
+
+dev-clock {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+  align-items: center;
+}
+
+.stack > p {
+  margin-block: 0;
+}
+
+svg [hidden] {
+  display: none;
+}
+
+location-form {
+  display: grid;
+  gap: var(--gap);
+}
+
+location-form p {
+  margin-block: 0;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap);
+  align-items: center;
+}
+/* A row of a labelled field and a button: line the button up with the bottom of the field. */
+.row.end {
+  align-items: end;
+}
+/* Let a field shrink to the screen; the long option texts of a <select> are cut instead of widening the page. */
+.row label {
+  min-width: 0;
+  max-width: 100%;
+}
+.fit-ok {
+  color: var(--accent);
+}
+
+/* Short messages in a corner (toast-area). The container lets clicks through; only the messages catch them. */
+.toasts {
+  position: fixed;
+  inset-inline: var(--space-m);
+  bottom: var(--space-m);
+  display: grid;
+  justify-items: end;
+  gap: var(--space-s);
+  pointer-events: none;
+}
+
+.toast {
+  margin: 0;
+  padding: var(--space-s) var(--space-m);
+  border: 1px solid var(--border);
+  border-left: 0.4rem solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface);
+  pointer-events: auto;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+}
+
+.toast button {
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.toast[data-kind='error'] {
+  border-left-color: var(--danger);
+}

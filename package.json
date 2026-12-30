@@ -1,0 +1,36 @@
+{
+  "name": "cryptid-reserve",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "client",
+    "server",
+    "mock"
+  ],
+  "scripts": {
+    "db": "docker compose up -d mongo",
+    "mock": "npm start -w mock",
+    "dev": "npm run dev -w client",
+    "api": "npm run dev -w server",
+    "lint": "eslint . --no-error-on-unmatched-pattern",
+    "lint:fix": "eslint . --fix --no-error-on-unmatched-pattern",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run lint && npm run format:check",
+    "test": "npm test --silent -w server -w client --",
+    "progress": "node scripts/progress.mjs",
+    "prepare": "husky || true"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.9.1",
+    "eslint-config-prettier": "^10.1.8",
+    "globals": "^17.12.0",
+    "husky": "^9.1.7",
+    "prettier": "^3.9.6"
+  }
+}

@@ -1,0 +1,184 @@
+[
+  {
+    "issue": "01-10",
+    "name": "setup",
+    "week": 1,
+    "required": true,
+    "title": "Set up your environment"
+  },
+  {
+    "issue": "01-20",
+    "name": "contract",
+    "week": 1,
+    "required": true,
+    "title": "Welcome to the cryptid reserve"
+  },
+  {
+    "issue": "01-30",
+    "name": "js",
+    "week": 1,
+    "required": true,
+    "title": "Modern JavaScript for programmers"
+  },
+  {
+    "issue": "01-40",
+    "name": "fetch-get",
+    "week": 1,
+    "required": true,
+    "title": "Fetch data from the server"
+  },
+  {
+    "issue": "01-50",
+    "name": "dom",
+    "week": 1,
+    "required": true,
+    "title": "The DOM: find, create, change"
+  },
+  {
+    "issue": "01-60",
+    "name": "events",
+    "week": 1,
+    "required": true,
+    "title": "Events and event delegation"
+  },
+  {
+    "issue": "01-70",
+    "name": "remember",
+    "week": 1,
+    "required": false,
+    "title": "Remember the view"
+  },
+  {
+    "issue": "01-80",
+    "name": "night-mode",
+    "week": 1,
+    "required": false,
+    "title": "Day and night theme"
+  },
+  {
+    "issue": "02-10",
+    "name": "component",
+    "week": 2,
+    "required": true,
+    "title": "Your first Web Component"
+  },
+  {
+    "issue": "02-20",
+    "name": "shadow-dom",
+    "week": 2,
+    "required": true,
+    "title": "Shadow DOM, slots and style"
+  },
+  {
+    "issue": "02-40",
+    "name": "api-layer",
+    "week": 2,
+    "required": true,
+    "title": "An API layer with fetch"
+  },
+  {
+    "issue": "02-50",
+    "name": "adopt-form",
+    "week": 2,
+    "required": true,
+    "title": "Forms and validation"
+  },
+  {
+    "issue": "02-52",
+    "name": "adopt",
+    "week": 2,
+    "required": true,
+    "title": "The first POST: adopt a creature"
+  },
+  {
+    "issue": "02-60",
+    "name": "lit",
+    "week": 2,
+    "required": false,
+    "title": "Lit"
+  },
+  {
+    "issue": "02-80",
+    "name": "rename-habitat",
+    "week": 2,
+    "required": false,
+    "title": "Rename a habitat"
+  },
+  {
+    "issue": "03-10",
+    "name": "architecture",
+    "week": 3,
+    "required": true,
+    "title": "Find your way around the client"
+  },
+  {
+    "issue": "03-20",
+    "name": "routing",
+    "week": 3,
+    "required": true,
+    "title": "Routing with parameters and a 404 page"
+  },
+  {
+    "issue": "03-30",
+    "name": "feed",
+    "week": 3,
+    "required": true,
+    "title": "Feed the creatures"
+  },
+  {
+    "issue": "03-50",
+    "name": "responsive",
+    "week": 3,
+    "required": true,
+    "title": "Responsive design"
+  },
+  {
+    "issue": "03-60",
+    "name": "a11y",
+    "week": 3,
+    "required": true,
+    "title": "Accessibility"
+  },
+  {
+    "issue": "03-70",
+    "name": "test-client",
+    "week": 3,
+    "required": true,
+    "title": "Test your own code"
+  },
+  {
+    "issue": "03-80",
+    "name": "notifications",
+    "week": 3,
+    "required": false,
+    "title": "Tell the user what happened"
+  },
+  {
+    "issue": "03-82",
+    "name": "place-reserve",
+    "week": 3,
+    "required": false,
+    "title": "Move your reserve on the map"
+  },
+  {
+    "issue": "03-84",
+    "name": "move-creature",
+    "week": 3,
+    "required": false,
+    "title": "Move a creature"
+  },
+  {
+    "issue": "06-30",
+    "name": "hub-connect",
+    "week": 6,
+    "required": true,
+    "title": "Connect to the hub"
+  },
+  {
+    "issue": "06-40",
+    "name": "leaderboard",
+    "week": 6,
+    "required": true,
+    "title": "The hub's leaderboard"
+  }
+]

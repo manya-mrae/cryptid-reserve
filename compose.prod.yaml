@@ -1,0 +1,47 @@
+# Production: your server and its MongoDB as one stack (issue 10-05). Caddy, on the machine itself (10-10),
+# is the only way in from outside: the server listens on 127.0.0.1 only, and mongo has no port at all.
+#   docker compose -f compose.prod.yaml up -d --build
+# It sits in the repo root, next to compose.yaml, so that compose reads the root's .env for ${API_PORT} below.
+# A project name of its own: without it, this stack and the one from compose.yaml (npm run db) would both be named
+# after the folder, and share one mongo container and one volume.
+name: reserve-prod
+services:
+  server:
+    # Built from server/Dockerfile, with the repo root as the context (paths here are relative to this file).
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    # The built image gets the same name as in step 1 of the issue (docker build -t reserve-server).
+    image: reserve-server
+    # Start again after a crash and after a reboot, but not after you stopped it yourself.
+    restart: unless-stopped
+    # The secrets (JWT_SECRET, HUB_TOKEN) from the .env in the repo root. It is never in git; on the machine
+    # you write a new one by hand. version.env holds VERSION, the release tag that /api/health shows: the deploy
+    # job in 10-10 writes it, and without it the server says 1.0.0.
+    env_file:
+      - .env
+      - path: version.env
+        required: false
+    # Comes after env_file and wins: the dev values in your .env for the port and the database do not reach
+    # the container.
+    environment:
+      NODE_ENV: production
+      API_PORT: 3000
+      # Inside the stack, `mongo` is the name of the other service, not 127.0.0.1.
+      MONGODB_URI: mongodb://mongo:27017/cryptid
+    # Published on 127.0.0.1 of the host only. Without the address, anyone who can reach the machine could
+    # call the server past Caddy. The host's port is API_PORT from .env (3000 if it is not set), so the client's
+    # dev server finds it; inside the container the server always listens on 3000.
+    ports:
+      - '127.0.0.1:${API_PORT:-3000}:3000'
+    depends_on:
+      - mongo
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    # No ports: only the server, on the stack's own network, reaches the database.
+    # The data lives in a named volume, so it survives a new container.
+    volumes:
+      - mongo-data:/data/db
+volumes:
+  mongo-data:

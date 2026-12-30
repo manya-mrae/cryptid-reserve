@@ -1,0 +1,321 @@
+/* Creature pictures: colours per species, motion per part. Shapes are in components/creature-art.js. */
+creature-art {
+  display: block;
+  width: 7rem;
+  --c1: var(--accent);
+  --c2: var(--accent);
+  --ink: #1d261d;
+}
+creature-art svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+creature-art .shadow {
+  fill: #000;
+  opacity: 0.12;
+}
+creature-art .c1 {
+  fill: var(--c1);
+}
+creature-art .c2,
+creature-art .head.c2 {
+  fill: var(--c2);
+}
+creature-art .eyes {
+  fill: var(--ink);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: blink 5s infinite;
+}
+creature-art path,
+creature-art ellipse,
+creature-art circle {
+  stroke-linejoin: round;
+}
+
+.species-nacken {
+  --c1: #2f7f97;
+  --c2: #cfe9f2;
+}
+.species-nacken .hair {
+  fill: none;
+  stroke: #7bb6d3;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.species-nacken .wood {
+  fill: #a8703c;
+}
+.species-nacken .string,
+.species-nacken .bow {
+  fill: none;
+  stroke: #5a3a1e;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+.species-nacken .wave path {
+  fill: #7bb6d3;
+}
+.species-nacken .wave.front path {
+  fill: #4a98b8;
+  opacity: 0.9;
+}
+.species-nacken .wave {
+  animation: slide 3s linear infinite;
+}
+.species-nacken .wave.front {
+  animation-duration: 2.2s;
+  animation-direction: reverse;
+}
+.species-nacken .bow {
+  transform-box: fill-box;
+  transform-origin: 80% 80%;
+  animation: saw 1.6s ease-in-out infinite;
+}
+.species-nacken .figure {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: bob 3.2s ease-in-out infinite;
+}
+
+.species-skogsra {
+  --c1: #4f8a3a;
+  --c2: #386a2a;
+}
+.species-skogsra .face {
+  fill: #f2dcc0;
+}
+.species-skogsra .leaf {
+  fill: #9bcf5a;
+}
+.species-skogsra .berry {
+  fill: #d8404a;
+  animation: creature-twinkle 2.4s ease-in-out infinite;
+}
+.species-skogsra .berry.b2 {
+  animation-delay: -0.8s;
+}
+.species-skogsra .berry.b3 {
+  animation-delay: -1.6s;
+}
+.species-skogsra .figure {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: creature-sway 3.6s ease-in-out infinite;
+}
+
+.species-lindorm {
+  --c1: #c0742a;
+}
+.species-lindorm .scales {
+  stroke: #7a3e12;
+  stroke-dasharray: 2 9;
+  opacity: 0.7;
+}
+.species-lindorm .belly {
+  stroke: #f0c27a;
+}
+.species-lindorm .crest {
+  fill: none;
+  stroke: #7a3e12;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.species-lindorm .tongue {
+  fill: none;
+  stroke: #d8404a;
+  stroke-width: 2;
+  stroke-linecap: round;
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+  animation: flick 2.8s infinite;
+}
+.species-lindorm .figure {
+  transform-box: fill-box;
+  transform-origin: 0 100%;
+  animation: slither 4s ease-in-out infinite;
+}
+
+.species-backahast {
+  --c1: #a9bddb;
+}
+.species-backahast .mane path,
+.species-backahast .tail path {
+  fill: #5b8fc4;
+}
+.species-backahast .ear {
+  fill: #8fa6c8;
+}
+.species-backahast .leg {
+  fill: none;
+  stroke: #8fa6c8;
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.species-backahast .hoof {
+  fill: none;
+  stroke: #5b8fc4;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.species-backahast .tail {
+  transform-box: fill-box;
+  transform-origin: 100% 0;
+  animation: creature-sway 2.8s ease-in-out infinite;
+}
+.species-backahast .mane {
+  transform-box: fill-box;
+  transform-origin: 100% 100%;
+  animation: ripple 2.4s ease-in-out infinite;
+}
+.species-backahast .head,
+.species-backahast .ear {
+  transform-box: fill-box;
+  transform-origin: 0% 100%;
+  animation: nod 4s ease-in-out infinite;
+}
+
+.species-unknown {
+  --c1: #8a8f98;
+}
+
+/* A restless creature fidgets and glows red. */
+creature-art.mood-restless svg {
+  filter: drop-shadow(0 0 4px var(--danger));
+  animation: fidget 0.7s ease-in-out infinite;
+}
+
+@keyframes slide {
+  to {
+    transform: translateX(40px);
+  }
+}
+@keyframes saw {
+  50% {
+    transform: translate(4px, -4px) rotate(8deg);
+  }
+}
+@keyframes bob {
+  50% {
+    transform: translateY(-2px) scaleY(1.03);
+  }
+}
+@keyframes creature-sway {
+  50% {
+    transform: rotate(3deg);
+  }
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+}
+@keyframes creature-twinkle {
+  50% {
+    opacity: 0.45;
+    transform: scale(1.25);
+  }
+}
+@keyframes slither {
+  50% {
+    transform: skewX(-4deg) scaleX(1.03);
+  }
+}
+@keyframes flick {
+  0%,
+  80%,
+  100% {
+    transform: scaleX(0.2);
+    opacity: 0;
+  }
+  86%,
+  94% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+@keyframes ripple {
+  50% {
+    transform: rotate(-5deg) skewX(6deg);
+  }
+}
+@keyframes nod {
+  50% {
+    transform: rotate(5deg);
+  }
+}
+@keyframes blink {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  97% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes fidget {
+  25% {
+    transform: translateX(-2px) rotate(-1.5deg);
+  }
+  75% {
+    transform: translateX(2px) rotate(1.5deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  creature-art *,
+  creature-art svg {
+    animation: none !important;
+  }
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: var(--gap);
+  padding: 0;
+  list-style: none;
+}
+:is(creature-card, creature-card-lit) {
+  position: relative;
+  display: grid;
+  gap: var(--space-s);
+  justify-items: start;
+  padding: var(--space-m);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+:is(creature-card, creature-card-lit) h3 {
+  margin: 0;
+}
+/* The whole card is the click target: the name link stretches over it, so it needs no underline. */
+:is(creature-card, creature-card-lit) h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+:is(creature-card, creature-card-lit):hover h3 a,
+:is(creature-card, creature-card-lit):has(a:focus-visible) h3 a {
+  text-decoration: underline;
+}
+:is(creature-card, creature-card-lit) h3 a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius);
+}
+:is(creature-card, creature-card-lit):hover {
+  border-color: var(--accent);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.1);
+}
+:is(creature-card, creature-card-lit):has(a:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+:is(creature-card, creature-card-lit) a:focus-visible {
+  outline: none;
+}
+:is(creature-card, creature-card-lit) meter {
+  width: 100%;
+}

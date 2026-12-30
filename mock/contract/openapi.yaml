@@ -1,0 +1,1260 @@
+openapi: 3.0.3
+info:
+  title: Cryptid Reserve API
+  version: 0.1.0
+  description: |
+    The contract for the reserve server in 2DV518. The mock server implements it for the client
+    assignment, the student's own server implements it for the server assignment, and the
+    contract tests check both against this file.
+
+    **Conventions**
+
+    - All paths are below `/api`. Bodies are JSON (`Content-Type: application/json`).
+    - Everything except `/health`, `/info`, `/auth/register`, `/auth/login` and the species catalog
+      (`/species`) needs a logged-in user (cookie `session`).
+    - A reserve belongs to one user. A user only ever sees their own reserve and creatures.
+    - Errors always use the `Error` schema. Status codes:
+      - `400` the request has the wrong **shape**: not JSON, a missing required field, a field of the wrong type
+        or an unknown field. The schemas below describe the shape only.
+      - `401` not logged in, or wrong credentials.
+      - `404` the resource does not exist (or belongs to someone else).
+      - `409` the resource already exists (registering a taken username).
+      - `422` the shape is right but a **value rule** is broken (name too short, full habitat, species that do not
+        tolerate each other, ...). `error.code` says which rule. Limits such as lengths and
+        ranges are written in the descriptions, not in the schemas, so that a schema validator never turns a value
+        rule into a `400`. When several rules are broken, the order given in the operation decides which code you get.
+      - `503` an upstream service (weather) is unavailable. Retry later.
+    - **Order of checks.** A server checks in this order, and the first failure decides the response: `401` (not
+      logged in), `400` (shape: body, query), `404` (path id or resource unknown; a path id that is not an integer is
+      also `404`, never `400`), then `422` (value rules, in the order given by the operation), and for registration
+      `409` last. In Express this means: authentication runs **before** the JSON body parser's errors are turned
+      into responses, and a path id that is not an integer must reach the handler (or a middleware of your own) and
+      give `404`, not a framework `400`. `04-10` shows a middleware order that satisfies this. Examples of combined
+      errors: not logged in with a broken body is `401`; logged in with a broken body and an unknown id is `400`
+      (shape first); an unsupported optional path is `404` for a logged-in user and `401` otherwise.
+    - Ids are integers, except catalog ids (`speciesId`, habitat `type`, `food`), which are fixed strings.
+    - Every server has login from week 4, so every path except the public ones needs the cookie.
+    - The simulation (hunger, mood, how weather and species preferences interact) is defined in
+      `SIMULATION.md`, and the four species and three habitat types in `catalog.json`. Both are part of this contract.
+    - Helpers for tests (`/__reset`, `/__time`, `/__weather`) are described in `test-support.yaml`. A server must offer them when
+      started with `TEST_MODE=1`, and must not offer them otherwise.
+    - Each path carries an `x-feature` label. `GET /info` lists which features a server supports.
+    - The hub (heartbeat, atlas, guest visits) has its own contract.
+servers:
+  - url: /api
+tags:
+  - name: health
+  - name: auth
+  - name: reserve
+  - name: catalog
+  - name: habitats
+  - name: creatures
+  - name: weather
+  - name: hub
+  - name: wilderness
+
+paths:
+  /health:
+    get:
+      tags: [health]
+      summary: Is the server up?
+      operationId: getHealth
+      security: []
+      responses:
+        '200':
+          description: The server is running.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, enum: [ok] }
+                  version: { type: string, example: 1.0.0 }
+        '503':
+          description: |
+            The server runs but cannot do its job, for example because the database is not reachable (readiness).
+            A deployed server must answer `503` then, so that a health check or proxy can see it. Body: `Error`
+            with `code` `unavailable`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /info:
+    get:
+      tags: [health]
+      summary: What does this server offer?
+      description: |
+        Public. The client asks once at start and shows only the views the server supports. Anything the server
+        does not list is shown as locked. The names are the `x-feature` labels used on the paths in this file
+        (`auth`, `reserve`, `catalog`, `habitats`, `creatures`, `weather`; the optional `move`, `relocate` and `habitat-rename` are described under `Feature`). A server connected to the hub (see `HUB-DRAFT.md`,
+        the hub's own contract is `hub.yaml`) also lists `hub` and `wilderness`. In the course, the given `index.js` lists every feature
+        but those two from the start, so that the client shows every view; a feature whose routes are not written yet
+        fails until they are. Remove a feature from the list only to turn it off.
+      operationId: getInfo
+      security: []
+      responses:
+        '200':
+          description: Version, storage and the list of supported features.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Info' }
+
+  /auth/register:
+    x-feature: auth
+    post:
+      tags: [auth]
+      summary: Create an account and a reserve
+      description: |
+        Creates the user and their reserve with three habitats, one of each type, named after the
+        type (`Mossmyren`, `Fjällsjön`, `Granskogen`), no creatures and a
+        location in Sweden chosen by the server (which place is not specified; it must be a valid location under the
+        rules of `PUT /reserve/location`, and clients and tests must not assume a particular value). `POST /__reset`
+        (test hook) always seeds the fixed location 56.9 N, 14.8 E. The new user is logged in (cookie is set).
+
+        The `422` rules are checked in this order: `invalid_username`, `invalid_password`, `invalid_name`. Only when all
+        pass is the username looked up (`409`, `username_taken`).
+
+        A server may close registration (in the reference server, `REGISTRATION=closed`): then every request is answered
+        `403` `registration_closed` before anything else is checked, and logging in still works.
+      operationId: register
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, password, reserveName]
+              properties:
+                username:
+                  {
+                    type: string,
+                    example: alva,
+                    description: '2 to 30 characters (422 invalid_username).',
+                  }
+                password:
+                  {
+                    type: string,
+                    format: password,
+                    description: '4 to 100 characters (422 invalid_password).',
+                  }
+                reserveName:
+                  {
+                    type: string,
+                    example: Valley of Mists,
+                    description: '2 to 40 characters (422 invalid_name).',
+                  }
+      responses:
+        '201':
+          description: Created and logged in.
+          headers:
+            Set-Cookie: { $ref: '#/components/headers/SessionCookie' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403':
+          description: Registration is closed on this server (`registration_closed`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: The username is taken.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /auth/login:
+    x-feature: auth
+    post:
+      tags: [auth]
+      summary: Log in
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, password]
+              properties:
+                username: { type: string }
+                password: { type: string, format: password }
+      responses:
+        '200':
+          description: Logged in. The response sets the session cookie.
+          headers:
+            Set-Cookie: { $ref: '#/components/headers/SessionCookie' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /auth/logout:
+    x-feature: auth
+    post:
+      tags: [auth]
+      summary: Log out
+      description: Clears the session cookie. Succeeds also when nobody is logged in.
+      operationId: logout
+      security: []
+      responses:
+        '204':
+          description: Logged out.
+          headers:
+            Set-Cookie: { $ref: '#/components/headers/SessionCookieCleared' }
+
+  /auth/me:
+    x-feature: auth
+    get:
+      tags: [auth]
+      summary: Who am I?
+      description: |
+        Returns the logged-in user. The client calls this at start to find out whether a session exists,
+        because it cannot read the httpOnly cookie.
+      operationId: getMe
+      responses:
+        '200':
+          description: The logged-in user.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /reserve:
+    x-feature: reserve
+    get:
+      tags: [reserve]
+      summary: The reserve
+      operationId: getReserve
+      responses:
+        '200':
+          description: The reserve with its location.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reserve' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    patch:
+      tags: [reserve]
+      summary: Rename the reserve
+      description: Send `name`. An empty body is `400`.
+      operationId: updateReserve
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                name: { type: string, description: '2 to 40 characters (422 invalid_name).' }
+      responses:
+        '200':
+          description: The updated reserve.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reserve' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /reserve/location:
+    x-feature: reserve
+    put:
+      x-feature: relocate
+      tags: [reserve]
+      summary: Place the reserve on the map
+      description: |
+        The server rounds both values to one decimal (0.1°, about 10 km) **before** it stores them, so the
+        exact position is never kept. Rounding is `Math.round(v * 10) / 10`, half rounds up (towards +infinity), and
+        tests never use values that end in 5 at the second decimal. The position must lie within Sweden's bounding box
+        (55.3 to 69.1 N, 10.9 to 24.2 E), otherwise `422` with `error.code = outside_bounds`. This is checked on the
+        rounded values.
+      operationId: setLocation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Location' }
+      responses:
+        '200':
+          description: The stored (rounded) location.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Location' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /species:
+    x-feature: catalog
+    get:
+      tags: [catalog]
+      summary: The species catalog
+      description: |
+        Public. Every server lists the four species of `catalog.json` exactly as written there. A server **may** list
+        more (an own species, see `own-rules` in assignment 3); the contract tests check the four and tolerate others.
+      operationId: listSpecies
+      security: []
+      responses:
+        '200':
+          description: All species.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Species' }
+
+  /habitats:
+    x-feature: habitats
+    get:
+      tags: [habitats]
+      summary: The three habitats of the reserve
+      operationId: listHabitats
+      responses:
+        '200':
+          description: The habitats, with their current number of creatures.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Habitat' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /habitats/{habitatId}:
+    x-feature: habitats
+    parameters:
+      - $ref: '#/components/parameters/HabitatId'
+    get:
+      tags: [habitats]
+      summary: One habitat
+      operationId: getHabitat
+      responses:
+        '200':
+          description: The habitat.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Habitat' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      x-feature: habitat-rename
+      tags: [habitats]
+      summary: Rename a habitat
+      description: Only the name can change. Type, description and capacity are fixed. An empty body is `400`.
+      operationId: updateHabitat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                name: { type: string, description: '2 to 40 characters (422 invalid_name).' }
+      responses:
+        '200':
+          description: The updated habitat.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Habitat' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /creatures:
+    x-feature: creatures
+    get:
+      tags: [creatures]
+      summary: List creatures
+      description: All creatures of the reserve. There are no filters; a client filters and sorts by itself.
+      operationId: listCreatures
+      responses:
+        '200':
+          description: All creatures of the reserve, oldest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Creature' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [creatures]
+      summary: Adopt a creature
+      description: |
+        Creates a new creature of a species and places it in a habitat. The client only offers habitats
+        that suit the species, but the **server decides**.
+
+        **The rules are checked in this order, and the first one broken decides the code:**
+
+        1. the name is not 2 to 30 characters (`invalid_name`),
+        2. the species is not in the catalog (`unknown_species`),
+        3. the habitat does not exist in this reserve (`unknown_habitat`; `422` since the id is in the body),
+        4. the habitat is full (`habitat_full`),
+        5. the habitat holds a species that does not tolerate this one (`incompatible_species`),
+        6. the species does not suit the habitat type (`wrong_habitat`).
+
+        The new creature starts with hunger 50.
+      operationId: createCreature
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, speciesId, habitatId]
+              properties:
+                name:
+                  {
+                    type: string,
+                    example: Alva,
+                    description: '2 to 30 characters (422 invalid_name).',
+                  }
+                speciesId: { $ref: '#/components/schemas/SpeciesId' }
+                habitatId: { type: integer, example: 2 }
+      responses:
+        '201':
+          description: The new creature.
+          headers:
+            Location:
+              description: URL of the new creature.
+              schema: { type: string, example: /api/creatures/7 }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Creature' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /creatures/{creatureId}:
+    x-feature: creatures
+    parameters:
+      - $ref: '#/components/parameters/CreatureId'
+    get:
+      tags: [creatures]
+      summary: View a creature
+      operationId: getCreature
+      responses:
+        '200':
+          description: The creature.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Creature' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [creatures]
+      summary: Rename or move a creature
+      description: |
+        Send `name`, `habitatId` or both. Fields that are left out stay unchanged, and an empty body is `400`.
+        A move follows the same rules, in the same order, as adoption (`invalid_name` for the name, then `unknown_habitat`,
+        `habitat_full`, `incompatible_species`, `wrong_habitat`). Moving to the habitat the creature already lives in
+        is allowed and changes nothing. Renaming is core (`creatures`); moving (`habitatId`) is the optional feature
+        `move`: a server that does not list `move` answers `400` for a body with `habitatId`.
+      operationId: updateCreature
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                name: { type: string, description: '2 to 30 characters (422 invalid_name).' }
+                habitatId: { type: integer }
+      responses:
+        '200':
+          description: The updated creature.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Creature' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [creatures]
+      summary: Release a creature
+      description: The creature leaves the reserve for good. It frees its place in the habitat.
+      operationId: releaseCreature
+      responses:
+        '204': { description: Released. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /creatures/{creatureId}/feed:
+    x-feature: creatures
+    post:
+      tags: [creatures]
+      summary: Feed a creature
+      description: |
+        Lowers the creature's hunger by 30 (not below 0). There is no food stock. `422` with `code = not_hungry` when
+        the creature is not hungry (reported hunger is 0). Nothing changes when the request fails.
+      operationId: feedCreature
+      parameters:
+        - $ref: '#/components/parameters/CreatureId'
+      responses:
+        '200':
+          description: The creature after feeding.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Creature' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /weather:
+    x-feature: weather
+    get:
+      tags: [weather]
+      summary: Weather at the reserve
+      description: |
+        Weather for the reserve's location **at the simulation clock's now** (real time unless a test has moved the
+        clock), in the course's own format (not SMHI's). `location` is the reserve's stored (rounded) location, not
+        SMHI's grid point, and `observedAt` is the `time` of the forecast entry used. The server may cache it for a few minutes. `condition` comes from SMHI's `symbol_code` (1-4 clear, 5-6 overcast, 7 mist,
+        8-14 and 18-24 rain, which includes thunder and sleet, 15-17 and 25-27 snow). The server uses the first forecast entry at or after the clock's now. If the symbol code or the temperature is `9999` (missing) the weather counts as unavailable (`503`). `503` with `Retry-After` when the weather source is unavailable.
+      operationId: getWeather
+      responses:
+        '200':
+          description: The weather.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Weather' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503':
+          description: The weather source is unavailable.
+          headers:
+            Retry-After:
+              description: Seconds to wait before trying again.
+              schema: { type: integer, example: 30 }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /atlas:
+    x-feature: hub
+    get:
+      tags: [hub]
+      summary: Every reserve the hub knows about
+      description: |
+        The student's server asks the hub and passes the answer on; the browser never talks to the hub. `reserveId` is
+        this server's own id at the hub, so that the client can tell which reserve is its own. The reserves are
+        `active` (pinged in the last 10 minutes) or `inactive`. `trophies` lists the rare species the reserve has spotted.
+        `503` `hub_unavailable` when the hub cannot be reached (the rest of the API is not affected).
+      operationId: getAtlas
+      responses:
+        '200':
+          description: The reserves and which one is ours.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Atlas' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/HubUnavailable' }
+
+  /leaderboard:
+    x-feature: hub
+    get:
+      tags: [hub]
+      summary: The hub's leaderboard
+      description: |
+        Every reserve in the hub with its numbers (`stats`) and its place in each column (`ranks`, 1 is the best), best
+        verified place first, and the ten strongest and ten oldest creatures in all reserves. The hub computes it; the
+        student's server passes it on, keeps one answer for 30 seconds for all its users, and sets `reserveId` as in
+        `GET /atlas` (null for any user but the first). The columns and how they are counted are in the hub's contract
+        (`GET /leaderboard` there). `404` until the server has the route, `503` `hub_unavailable` when the hub cannot
+        be reached.
+      operationId: getLeaderboard
+      responses:
+        '200':
+          description: The leaderboard and which reserve is ours.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Leaderboard' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/HubUnavailable' }
+
+  /events:
+    x-feature: hub
+    get:
+      tags: [hub]
+      summary: What has happened in the hub's world
+      description: |
+        The event log, oldest first. Ask with `since` (the `latestId` of the last answer) to get only new events.
+        `503` `hub_unavailable` when the hub cannot be reached.
+      operationId: getEvents
+      parameters:
+        - {
+            name: since,
+            in: query,
+            schema: { type: integer, minimum: 0 },
+            description: Only events with a higher id.,
+          }
+        - {
+            name: limit,
+            in: query,
+            schema: { type: integer, minimum: 1 },
+            description: At most this many (the newest).,
+          }
+      responses:
+        '200':
+          description: The events.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Events' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/HubUnavailable' }
+
+  /wilderness:
+    x-feature: hub
+    get:
+      tags: [hub]
+      summary: The free creatures in the wilderness
+      description: |
+        Where each creature is right now (they wander). The ordinary species are `catchable`; the six rare ones carry
+        an `info` text and can only be spotted. `503` `hub_unavailable` when the hub cannot be reached.
+      operationId: listWilderness
+      responses:
+        '200':
+          description: The creatures.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [creatures]
+                properties:
+                  creatures:
+                    type: array
+                    items: { $ref: '#/components/schemas/WildCreature' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/HubUnavailable' }
+    post:
+      tags: [wilderness]
+      x-feature: wilderness
+      summary: Let one of your creatures out
+      description: |
+        The creature leaves the reserve and joins the wilderness, where anyone can catch it. At most 5 of your creatures
+        can be out at the same time (`422` `release_limit`). Unknown or someone else's creature is `404`. The creature
+        is only removed from the reserve after the hub has accepted it.
+      operationId: letOutCreature
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [creatureId]
+              properties:
+                creatureId: { type: integer, example: 7 }
+      responses:
+        '201':
+          description: The creature is out.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [wildId]
+                properties:
+                  wildId: { type: integer, example: 12 }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '503': { $ref: '#/components/responses/HubUnavailable' }
+
+  /wilderness/{wildId}/catch:
+    x-feature: wilderness
+    post:
+      tags: [wilderness]
+      summary: Catch a creature from the wilderness
+      description: |
+        Makes the creature one of yours, in a habitat you choose, with the strength and age it had in the wilderness.
+        The adoption rules apply, checked in this order: `404` if there is no such creature, `not_catchable` (a rare
+        one), `invalid_name`, `unknown_habitat`, `habitat_full`, `incompatible_species`, `wrong_habitat` (all `422`). Only
+        then is the hub asked; `409` `already_caught` if someone else was first. `name` is optional (the creature keeps
+        its name). If the habitat filled up while the hub was asked, the answer is `422` `habitat_full` and the creature
+        is lost: the hub has given it away and no longer lists it in the wilderness. That is a rare race, not a rule.
+      operationId: catchCreature
+      parameters:
+        - { name: wildId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [habitatId]
+              properties:
+                habitatId: { type: integer, example: 2 }
+                name:
+                  {
+                    type: string,
+                    example: Fjord,
+                    description: '2 to 30 characters (422 invalid_name).',
+                  }
+      responses:
+        '201':
+          description: The new creature.
+          headers:
+            Location:
+              description: URL of the new creature.
+              schema: { type: string, example: /api/creatures/7 }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Creature' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '503': { $ref: '#/components/responses/HubUnavailable' }
+
+  /wilderness/{wildId}/spot:
+    x-feature: wilderness
+    post:
+      tags: [wilderness]
+      summary: Note a rare creature as seen (a trophy)
+      description: |
+        Only the six rare species can be spotted (`422` `not_spottable` for an ordinary one). A reserve gets one trophy
+        per species; spotting the same species again changes nothing and answers `new: false`. A trophy takes no habitat place.
+      operationId: spotCreature
+      parameters:
+        - { name: wildId, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: The trophy.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Trophy' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '503': { $ref: '#/components/responses/HubUnavailable' }
+
+  /trophies:
+    x-feature: wilderness
+    get:
+      tags: [wilderness]
+      summary: The trophies this reserve has collected
+      description: |
+        The rare creatures noted as seen with `POST /wilderness/{wildId}/spot`, oldest first. The server keeps the list itself,
+        so it answers even when the hub cannot be reached (it is the hub's `503` only for the spot call).
+      operationId: listTrophies
+      responses:
+        '200':
+          description: The collected trophies (an empty list if none yet).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [trophies]
+                properties:
+                  trophies:
+                    type: array
+                    items: { $ref: '#/components/schemas/TrophyRecord' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: session
+      description: Set by `/auth/login` and `/auth/register`, cleared by `/auth/logout`.
+
+  headers:
+    SessionCookie:
+      description: |
+        `session=<value>; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400`, and `Secure` when served over HTTPS.
+        The mock uses a plain session id. The student's own server uses a signed JWT (week 4). A signed JWT cannot be
+        revoked, so a server may keep accepting a cookie after logout until it expires; tests never rely on a token
+        being rejected after logout. `/__reset` must make all earlier tokens invalid (see `test-support.yaml`).
+      schema: { type: string }
+    SessionCookieCleared:
+      description: The same cookie with `Max-Age=0`.
+      schema: { type: string }
+
+  parameters:
+    HabitatId:
+      name: habitatId
+      in: path
+      required: true
+      schema: { type: integer }
+    CreatureId:
+      name: creatureId
+      in: path
+      required: true
+      schema: { type: integer }
+
+  responses:
+    BadRequest:
+      description: The request is malformed.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Not logged in, or wrong credentials.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: The resource does not exist.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unprocessable:
+      description: The request breaks a rule. See `error.code`.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: Somebody else was first (`already_caught`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    HubUnavailable:
+      description: The hub cannot be reached (`hub_unavailable`). Nothing else in the API is affected.
+      headers:
+        Retry-After:
+          description: Seconds to wait before trying again.
+          schema: { type: integer, example: 30 }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    Feature:
+      type: string
+      description: |
+        Matches the `x-feature` label of the paths of this contract. `auth`, `reserve`, `catalog`, `habitats`,
+        `creatures` and `weather` are the **core**: assignment 2 requires all of them, and the contract
+        tests for them always run. `move`, `relocate` and `habitat-rename` are **optional** and are labelled on the
+        single operation or field they cover (see below); the contract tests for an optional feature run only when
+        the server lists it, and then in full. An optional feature a server does not list answers `404`
+        (`not_found`) on its path, and `400` (unknown field) for the `habitatId` field of `PATCH /creatures/{creatureId}`.
+        The names `hub` and `wilderness` are listed by a server that is connected to the hub and shows its wilderness
+        creatures; they are not part of the core. The list is **open**: a server may list other names (for example `own-rules`), which clients ignore and the
+        contract tests do not check.
+      example: creatures
+
+    Info:
+      type: object
+      required: [version, storage, testMode, features]
+      properties:
+        version: { type: string, example: 1.0.0 }
+        testMode:
+          type: boolean
+          description: True when the server was started with `TEST_MODE=1` and offers the helpers in `test-support.yaml`. The client's development clock is shown only then.
+        storage:
+          type: string
+          description: Where the server keeps its data. The course servers use `database` (MongoDB).
+          enum: [memory, file, database]
+        features:
+          type: array
+          items: { $ref: '#/components/schemas/Feature' }
+      example:
+        version: 1.0.0
+        storage: database
+        testMode: false
+        features: [auth, reserve, catalog, habitats, creatures, weather]
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              description: Stable, machine-readable. Clients branch on this, never on `message`.
+              enum:
+                - bad_request
+                - unauthorized
+                - not_found
+                - username_taken
+                - registration_closed
+                - invalid_name
+                - invalid_username
+                - invalid_password
+                - outside_bounds
+                - unknown_habitat
+                - habitat_full
+                - wrong_habitat
+                - incompatible_species
+                - not_hungry
+                - weather_unavailable
+                - unavailable
+                - unknown_species
+                - bad_time
+            message:
+              type: string
+              description: For humans. May change.
+              example: Mossmyren is full.
+      example:
+        error: { code: habitat_full, message: Mossmyren is full. }
+
+    User:
+      type: object
+      required: [id, username, reserveName]
+      properties:
+        id: { type: integer, example: 1 }
+        username: { type: string, example: alva }
+        reserveName:
+          {
+            type: string,
+            example: Valley of Mists,
+            description: "The reserve's current name. Always equal to `name` in `GET /reserve`, also after a `PATCH /reserve`.",
+          }
+
+    Location:
+      type: object
+      additionalProperties: false
+      required: [lat, lon]
+      properties:
+        lat: { type: number, example: 56.9, description: 'Degrees north, one decimal.' }
+        lon: { type: number, example: 14.8, description: 'Degrees east, one decimal.' }
+
+    Reserve:
+      type: object
+      required: [name, location]
+      properties:
+        name: { type: string, example: Valley of Mists }
+        location: { $ref: '#/components/schemas/Location' }
+
+    SpeciesId:
+      type: string
+      description: |
+        A species id from the catalog. The course species are `nacken`, `skogsra`, `lindorm` and `backahast`; a server
+        may add its own. An id that is not in the server's own catalog gives `422` `unknown_species` when adopting
+        (checked right after the name). Clients must show a fallback picture for a species they do not know.
+      example: lindorm
+
+    HabitatType:
+      type: string
+      description: The three fixed habitat types, described in `catalog.json`.
+      enum: [bog, lake, forest]
+
+    Food:
+      type: string
+      description: What the species eats. Information only; there is no food stock.
+      enum: [fish, berries, meat, grass]
+
+    Likes:
+      type: string
+      description: What the species likes, in the reserve's own terms.
+      enum: [rain, mist, warmth, cold]
+
+    Species:
+      type: object
+      required: [id, name, description, temper, food, likes, habitatTypes, incompatibleWith]
+      properties:
+        id: { $ref: '#/components/schemas/SpeciesId' }
+        name: { type: string, example: Lindormen }
+        description:
+          { type: string, description: 'Two or three sentences, written for the reserve.' }
+        temper: { type: string, example: grumpy }
+        food: { $ref: '#/components/schemas/Food' }
+        likes: { $ref: '#/components/schemas/Likes' }
+        habitatTypes:
+          type: array
+          description: The habitat types that suit the species.
+          items: { $ref: '#/components/schemas/HabitatType' }
+        incompatibleWith:
+          type: array
+          description: Species that must not share a habitat with this one. The relation is symmetric.
+          items: { $ref: '#/components/schemas/SpeciesId' }
+      example:
+        id: lindorm
+        name: Lindormen
+        description: A long, warm-blooded serpent that suns itself on bare rock and guards its patch fiercely.
+        temper: territorial
+        food: meat
+        likes: warmth
+        habitatTypes: [bog, forest]
+        incompatibleWith: [nacken]
+
+    Habitat:
+      type: object
+      required: [id, name, type, description, capacity, creatureCount]
+      properties:
+        id: { type: integer, example: 1 }
+        name: { type: string, example: Mossmyren }
+        type: { $ref: '#/components/schemas/HabitatType' }
+        description:
+          {
+            type: string,
+            description: 'From `catalog.json`; the same for every habitat of the type.',
+          }
+        capacity:
+          {
+            type: integer,
+            example: 4,
+            description: 'From `catalog.json`: bog 4, lake 3, forest 5.',
+          }
+        creatureCount: { type: integer, example: 2 }
+
+    Mood:
+      type: string
+      description: Derived from hunger by the server. `content` below 40, `calm` from 40, `restless` from 70.
+      enum: [content, calm, restless]
+
+    Creature:
+      type: object
+      required: [id, name, speciesId, habitatId, hunger, mood, strength, ageDays]
+      properties:
+        id: { type: integer, example: 7 }
+        name: { type: string, example: Alva }
+        speciesId: { $ref: '#/components/schemas/SpeciesId' }
+        habitatId: { type: integer, example: 2 }
+        hunger:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: 0 is full, 100 is starving. Grows with simulated time by the rules in `SIMULATION.md` (whole number, rounded down, at most 100).
+          example: 30
+        mood: { $ref: '#/components/schemas/Mood' }
+        strength:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Grows by one for every hour the creature was cared for (hunger below 70). Never shrinks. See "Strength and age" in `SIMULATION.md`.
+          example: 6
+        ageDays:
+          type: integer
+          minimum: 0
+          description: Whole days since the creature was adopted, or since it was born if it was caught in the wilderness (24 simulated hours each).
+          example: 3
+
+    Condition:
+      type: string
+      enum: [clear, overcast, mist, rain, snow]
+
+    Weather:
+      type: object
+      required: [temperatureC, condition, windMs, observedAt, location, source]
+      properties:
+        source:
+          type: string
+          description: |
+            Where the data comes from. The mock says `mock`; a server that fetches from SMHI says `smhi`. After the test
+            hook `/__weather` has fixed the weather it says `test`.
+          enum: [mock, smhi, test]
+        temperatureC: { type: number, example: 6 }
+        condition: { $ref: '#/components/schemas/Condition' }
+        windMs: { type: number, example: 4 }
+        observedAt: { type: string, format: date-time }
+        location: { $ref: '#/components/schemas/Location' }
+
+    HubWeather:
+      type: object
+      required: [condition, temperatureC, windMs]
+      properties:
+        condition: { $ref: '#/components/schemas/Condition' }
+        temperatureC: { type: number }
+        windMs: { type: number }
+
+    AtlasReserve:
+      type: object
+      required: [reserveId, name, location, status, lastSeenAt, creatures, weather, trophies]
+      properties:
+        reserveId: { type: string, example: r-7f3a91 }
+        name: { type: string, example: Valley of Mists }
+        location: { $ref: '#/components/schemas/Location' }
+        status: { type: string, enum: [active, inactive] }
+        lastSeenAt: { type: string, format: date-time }
+        creatures:
+          type: array
+          items:
+            type: object
+            required: [name, speciesId, strength, mood, ageDays]
+            properties:
+              name: { type: string }
+              speciesId: { type: string }
+              strength: { type: integer }
+              mood: { $ref: '#/components/schemas/Mood' }
+              ageDays: { type: integer }
+        weather:
+          oneOf:
+            - { $ref: '#/components/schemas/HubWeather' }
+            - { type: 'null' }
+        trophies:
+          type: array
+          items: { type: string }
+          description: The rare species this reserve has spotted.
+
+    Atlas:
+      type: object
+      required: [reserveId, reserves]
+      properties:
+        reserveId:
+          type: [string, 'null']
+          description: >-
+            The id at the hub of the logged-in user's reserve, so that the client can find it on the map. A server
+            has one place on the hub's map, the first user's reserve; for any other user this is null.
+        reserves:
+          type: array
+          items: { $ref: '#/components/schemas/AtlasReserve' }
+
+    Leaderboard:
+      type: object
+      required: [reserveId, computedAt, windowHours, reserves, creatures]
+      properties:
+        reserveId:
+          type: [string, 'null']
+          description: The same as in `Atlas`. Null for any user but the first.
+        computedAt: { type: string, format: date-time }
+        windowHours:
+          { type: integer, description: The hours that uptime and care are counted over (168). }
+        reserves:
+          type: array
+          items: { $ref: '#/components/schemas/LeaderboardRow' }
+        creatures:
+          type: object
+          required: [strongest, oldest]
+          properties:
+            strongest:
+              type: array
+              items: { $ref: '#/components/schemas/TopCreature' }
+            oldest:
+              type: array
+              items: { $ref: '#/components/schemas/TopCreature' }
+
+    LeaderboardRow:
+      type: object
+      required: [reserveId, name, status, location, stats, ranks, scores]
+      properties:
+        reserveId: { type: string }
+        name: { type: string }
+        status: { type: string, enum: [active, inactive] }
+        location: { $ref: '#/components/schemas/Location' }
+        stats:
+          type: object
+          description: >-
+            Verified by the hub: connectedSince, uptime (0 to 1), catches, releases, trophies. Reported by the
+            reserve's server: creatures, strength, species, care (0 to 1, null without creatures), oldestDays.
+          required:
+            - connectedSince
+            - uptime
+            - catches
+            - releases
+            - trophies
+            - creatures
+            - strength
+            - species
+            - care
+            - oldestDays
+          properties:
+            connectedSince: { type: string, format: date-time }
+            uptime: { type: number }
+            catches: { type: integer }
+            releases: { type: integer }
+            trophies: { type: integer }
+            creatures: { type: integer }
+            strength: { type: integer }
+            species: { type: integer }
+            care: { type: [number, 'null'] }
+            oldestDays: { type: integer }
+        ranks:
+          type: object
+          description: >-
+            The place in each column of `stats`, and two places by `scores`: `verified` (the five verified columns) and
+            `reported` (the five reported ones). There is no place over all ten.
+          required: [verified, reported]
+          additionalProperties: { type: integer }
+        scores:
+          type: object
+          description: The mean place in the verified columns, and in the reported ones with care counted twice.
+          required: [verified, reported]
+          properties:
+            verified: { type: number }
+            reported: { type: number }
+
+    TopCreature:
+      type: object
+      required: [name, speciesId, strength, ageDays, reserveId, reserveName]
+      properties:
+        name: { type: string }
+        speciesId: { $ref: '#/components/schemas/SpeciesId' }
+        strength: { type: integer }
+        ageDays: { type: integer }
+        reserveId: { type: string }
+        reserveName: { type: string }
+
+    HubEvent:
+      type: object
+      required: [id, type, at, text]
+      properties:
+        id: { type: integer }
+        type:
+          type: string
+          example: wild.caught
+          description: '`reserve.connected`, `reserve.inactive`, `reserve.removed`, `wild.spawned`, `wild.released`, `wild.caught`, `wild.expired`, `wild.removed`, `wild.appeared`, `trophy.claimed`.'
+        at: { type: string, format: date-time }
+        text: { type: string, description: A ready sentence in English for display. }
+        reserveId: { type: string }
+        reserveName: { type: string }
+        wildId: { type: integer }
+        speciesId: { type: string }
+
+    Events:
+      type: object
+      required: [events, latestId]
+      properties:
+        events:
+          type: array
+          items: { $ref: '#/components/schemas/HubEvent' }
+        latestId: { type: integer, description: Pass this as `since` next time. }
+
+    WildCreature:
+      type: object
+      required:
+        [id, name, speciesId, speciesName, strength, ageDays, position, near, origin, catchable]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        speciesId: { type: string }
+        speciesName: { type: string, example: Star Owl }
+        strength: { type: integer }
+        ageDays: { type: integer }
+        position: { $ref: '#/components/schemas/Location' }
+        near: { type: string, example: Lake Vättern }
+        origin:
+          description: The name of the reserve that let it out, or null for one the hub made.
+          type: [string, 'null']
+        catchable: { type: boolean }
+        info: { type: string, description: Only for the rare species. }
+
+    Trophy:
+      type: object
+      required: [speciesId, near, at, new]
+      properties:
+        speciesId: { type: string }
+        near: { type: string }
+        at: { type: string, format: date-time }
+        new: { type: boolean }
+
+    TrophyRecord:
+      type: object
+      required: [speciesId, near, at]
+      properties:
+        speciesId: { type: string }
+        near: { type: string, description: Where it was seen. }
+        at: { type: string, format: date-time }
+
+security:
+  - session: []

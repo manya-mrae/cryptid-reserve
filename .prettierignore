@@ -1,0 +1,21 @@
+node_modules/
+coverage/
+package-lock.json
+
+# Teacher-only: teacher/ holds MDX, slides and the reference code (with [issue NN-SS] markers)
+teacher/
+
+# Teacher-only notes
+CLAUDE.md
+TODO.md
+memory/
+
+# Student prose, not code
+report/
+docs/
+
+# Browser-test snapshots (Playwright MCP)
+.playwright-mcp/
+server/contract/
+
+progress.json

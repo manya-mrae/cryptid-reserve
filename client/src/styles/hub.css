@@ -1,0 +1,1049 @@
+/* The hub page: the map with markers, the details panel, the lists. Colours come from the design variables. */
+.hub-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--gap);
+  align-items: start;
+}
+.hub-side {
+  display: grid;
+  gap: var(--gap);
+  align-items: start;
+}
+@media (max-width: 48rem) {
+  .hub-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* The page is wide (see layout.css): the map keeps a sensible width, and the panel and the column with the own rank
+   and the news share the rest, side by side when there is room. */
+@media (min-width: 72rem) {
+  .hub-layout {
+    grid-template-columns: minmax(0, 34rem) minmax(0, 1fr);
+  }
+  .hub-side {
+    grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  }
+}
+.hub-rank .leaderboard-board {
+  position: static;
+  max-width: none;
+}
+.hub-rank .leaderboard-tiles {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5rem), 1fr));
+  gap: 0.35rem;
+}
+.hub-rank .leaderboard-tiles .tile {
+  padding: 0.3rem 0.5rem;
+}
+.hub-rank .leaderboard-tiles .tile-value {
+  font-size: 1rem;
+}
+
+hub-map {
+  display: block;
+}
+.hub-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 70vh;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: grab;
+  touch-action: none;
+}
+.hub-svg:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+/* A marker reached with the keyboard gets a clear edge in the focus colour; a click does not (focus-visible), the
+   soft ring is enough. Not an outline: on an SVG element it grows with the zoom and covers the marker. */
+.hub-svg .marker:focus {
+  outline: none;
+}
+.hub-svg .marker:focus-visible .halo,
+.hub-svg .marker:focus-visible .badge {
+  stroke: var(--focus);
+  stroke-width: 2.5;
+}
+.hub-svg {
+  --sea: color-mix(in srgb, #5b9bd5 22%, var(--bg));
+  --lake: color-mix(in srgb, #5b9bd5 35%, var(--surface));
+  --land: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  --shore: color-mix(in srgb, var(--accent) 55%, var(--surface));
+  background: var(--sea);
+}
+.hub-svg .sea {
+  fill: var(--sea);
+}
+.hub-svg .neighbour {
+  fill: color-mix(in srgb, var(--muted) 14%, var(--surface));
+  stroke: var(--border);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.hub-svg .land {
+  fill: var(--land);
+  stroke: var(--shore);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.hub-svg .lake {
+  fill: var(--lake);
+  stroke: color-mix(in srgb, #5b9bd5 50%, var(--surface));
+  stroke-width: 0.8;
+  vector-effect: non-scaling-stroke;
+}
+.map-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: var(--space-s);
+}
+.map-controls button {
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+}
+
+.hub-svg .marker {
+  cursor: pointer;
+}
+/* A wild creature glides from where it was to where the hub says it is now, over one round of polling. */
+.hub-svg .wild {
+  transition: transform 10s linear;
+}
+.hub-svg .reserve .badge {
+  fill: var(--accent);
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}
+.hub-svg .reserve .roof {
+  fill: var(--accent-text);
+}
+.hub-svg .reserve.inactive .badge {
+  fill: var(--muted);
+  opacity: 0.6;
+}
+.hub-svg .reserve.own .badge {
+  fill: var(--focus);
+  stroke-width: 2;
+}
+.hub-svg .reserve .pulse {
+  fill: var(--focus);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pulse 2.4s ease-out infinite;
+}
+.hub-svg .reserve .name {
+  font: 600 11px var(--font);
+  fill: var(--text);
+  stroke: var(--surface);
+  stroke-width: 3px;
+  paint-order: stroke;
+  stroke-linejoin: round;
+}
+.hub-svg .reserve.inactive .name {
+  fill: var(--muted);
+  font-weight: 400;
+}
+.hub-svg .reserve .here {
+  font-size: 10px;
+  fill: var(--focus);
+}
+.hub-svg .reserve .yard {
+  fill: color-mix(in srgb, var(--accent) 16%, transparent);
+  stroke: color-mix(in srgb, var(--accent) 45%, transparent);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.hub-svg .reserve.own .yard {
+  fill: color-mix(in srgb, var(--focus) 16%, transparent);
+  stroke: color-mix(in srgb, var(--focus) 50%, transparent);
+}
+.hub-svg .resident foreignObject {
+  overflow: visible;
+}
+.hub-svg .resident creature-art {
+  width: 26px;
+}
+.hub-svg .wild .halo {
+  fill: var(--surface);
+  stroke: var(--border);
+  stroke-width: 1;
+  opacity: 0.7;
+}
+.hub-svg .wild.rare .halo {
+  fill: color-mix(in srgb, #f6d365 55%, var(--surface));
+  stroke: #e0a100;
+  stroke-width: 2;
+  animation: glow 2.4s ease-in-out infinite;
+}
+.hub-svg .wild.dot .halo {
+  fill: var(--accent);
+  stroke: var(--surface);
+  stroke-width: 1.2;
+  opacity: 0.9;
+}
+.hub-svg .wild.rare.dot .halo {
+  fill: #f6d365;
+  stroke: #e0a100;
+}
+.hub-svg .wander {
+  animation: wander 8s ease-in-out infinite;
+}
+/* A chosen reserve: a filled disc with a clear edge around the badge, as visible as a chosen wild creature. */
+.hub-svg .reserve .ring {
+  fill: color-mix(in srgb, var(--focus) 25%, transparent);
+  stroke: var(--focus);
+  stroke-width: 2;
+}
+.hub-svg .reserve.chosen .badge {
+  stroke: var(--focus);
+  stroke-width: 2;
+}
+/* The chosen marker: a thin, soft edge in the focus colour, not a heavy ring. */
+.hub-svg .chosen .halo,
+.hub-svg .chosen .badge {
+  stroke: color-mix(in srgb, var(--focus) 70%, var(--surface));
+  stroke-width: 1.5;
+}
+.hub-svg .wild.chosen:not(.dot) .halo {
+  fill: color-mix(in srgb, var(--focus) 15%, var(--surface));
+  opacity: 0.9;
+}
+/* News about a marker: it swells a few times. Only the inner shapes move, the marker's own scale stays. */
+.hub-svg .flash .badge,
+.hub-svg .flash .halo {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pop 0.8s ease-in-out 4;
+}
+.hub-svg creature-art {
+  width: 30px;
+}
+.hub-svg .weather-icon,
+.weather-svg {
+  stroke-linecap: round;
+}
+.weather-icon .sun {
+  fill: #f6c445;
+}
+.weather-icon .rays {
+  stroke: #f6c445;
+  stroke-width: 1.4;
+}
+.weather-icon .cloud {
+  fill: color-mix(in srgb, var(--muted) 30%, var(--surface));
+  stroke: var(--muted);
+  stroke-width: 0.8;
+}
+.weather-icon .drops {
+  stroke: #3b82c4;
+  stroke-width: 1.3;
+}
+.weather-icon .flakes {
+  fill: #7ab6e6;
+}
+.weather-icon .mist {
+  stroke: var(--muted);
+  stroke-width: 1.4;
+}
+.weather-svg {
+  width: 1.5em;
+  height: 1.5em;
+  vertical-align: -0.4em;
+}
+
+.hub-list,
+.hub-log {
+  display: grid;
+  gap: 0.25rem;
+  padding-left: var(--space-m);
+  margin: 0;
+}
+.hub-list li.rare::marker {
+  content: '★ ';
+  color: #e0a100;
+}
+.hub-log {
+  list-style: none;
+  padding: 0;
+  max-height: 16rem;
+  overflow: auto;
+}
+.hub-log time {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+button.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+wild-panel.card,
+.rare {
+  min-width: 0;
+}
+wild-panel .rare creature-art {
+  filter: drop-shadow(0 0 6px #e0a100);
+}
+
+/* The rare species: showy colours and a glow that moves. */
+.species-norrskensvarg {
+  --c1: #5b6fd6;
+  --c2: #7be0c3;
+}
+.species-norrskensvarg .aurora path {
+  fill: #7be0c3;
+  opacity: 0.55;
+  animation: aurora 4s ease-in-out infinite alternate;
+}
+.species-norrskensvarg .glow {
+  fill: none;
+  stroke: #b9fff0;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.species-stjarnuggla {
+  --c1: #3a3f8f;
+  --c2: #8f7be0;
+}
+.species-stjarnuggla .glow {
+  fill: #ffe27a;
+}
+.species-stjarnuggla .stars path {
+  fill: #ffe27a;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: twinkle 2.2s ease-in-out infinite;
+}
+.species-stjarnuggla .stars path:nth-child(2) {
+  animation-delay: 0.7s;
+}
+.species-stjarnuggla .stars path:nth-child(3) {
+  animation-delay: 1.4s;
+}
+.species-stjarnuggla .beak {
+  fill: #ffb347;
+}
+.species-stjarnuggla .wing {
+  transform-box: fill-box;
+  animation: fidget 3s ease-in-out infinite;
+}
+.species-regnbagsgadda {
+  --c1: #2fa6a6;
+  --c2: #f4a259;
+}
+.species-regnbagsgadda .fin {
+  fill: #f26b8a;
+}
+.species-regnbagsgadda .teeth {
+  stroke: #fff;
+  stroke-width: 2;
+}
+.species-regnbagsgadda .bow1,
+.species-regnbagsgadda .bow2,
+.species-regnbagsgadda .bow3 {
+  fill: none;
+  stroke-width: 4;
+  stroke-linecap: round;
+  animation: twinkle 3s ease-in-out infinite;
+}
+.species-regnbagsgadda .bow1 {
+  stroke: #f26b8a;
+}
+.species-regnbagsgadda .bow2 {
+  stroke: #ffd166;
+  animation-delay: 0.4s;
+}
+.species-regnbagsgadda .bow3 {
+  stroke: #6ec6ff;
+  animation-delay: 0.8s;
+}
+.species-regnbagsgadda .wave path {
+  fill: #6ec6ff;
+}
+.species-frostalg {
+  --c1: #8a6f5a;
+  --c2: #cfe9ff;
+}
+.species-frostalg .leg {
+  stroke: #6b5444;
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.species-frostalg .antlers,
+.species-frostalg .glow {
+  fill: none;
+  stroke: #9fd3ff;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.species-frostalg .antlers {
+  stroke-width: 4;
+}
+.species-frostalg .crystal {
+  fill: #fff;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: twinkle 2.4s ease-in-out infinite;
+}
+.species-frostalg .breath circle {
+  fill: #e6f4ff;
+  animation: aurora 2.5s ease-in-out infinite alternate;
+}
+.species-dimrav {
+  --c1: #d8cfc2;
+  --c2: #eef2f7;
+}
+.species-dimrav .leg {
+  stroke: #b3a593;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.species-dimrav .chest {
+  fill: #fff;
+}
+.species-dimrav .mist path {
+  fill: #c9d6e3;
+  opacity: 0.6;
+  animation: aurora 4s ease-in-out infinite alternate;
+}
+.species-dimrav .mist path:nth-child(2) {
+  animation-delay: 1.3s;
+}
+.species-manmal {
+  --c1: #9fb8e8;
+  --c2: #4a5a8a;
+}
+.species-manmal .spot {
+  fill: #f4f6ff;
+}
+.species-manmal .antenna {
+  fill: none;
+  stroke: #4a5a8a;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.species-manmal .wing {
+  transform-box: fill-box;
+  animation: flap 1.6s ease-in-out infinite;
+}
+.species-manmal .wing.left {
+  transform-origin: right center;
+}
+.species-manmal .wing.right {
+  transform-origin: left center;
+}
+.species-manmal .dust circle {
+  fill: #dfe8ff;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: twinkle 2s ease-in-out infinite;
+}
+.species-manmal .dust circle:nth-child(2) {
+  animation-delay: 0.6s;
+}
+@keyframes flap {
+  50% {
+    transform: scaleX(0.8);
+  }
+}
+@keyframes pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  to {
+    transform: scale(3);
+    opacity: 0;
+  }
+}
+@keyframes wander {
+  25% {
+    transform: translate(3px, -2px);
+  }
+  50% {
+    transform: translate(-1px, -4px);
+  }
+  75% {
+    transform: translate(-3px, -1px);
+  }
+}
+@keyframes pop {
+  50% {
+    transform: scale(1.6);
+  }
+}
+@keyframes glow {
+  50% {
+    opacity: 0.45;
+  }
+}
+@keyframes aurora {
+  to {
+    transform: translateY(6px);
+    opacity: 0.25;
+  }
+}
+@keyframes twinkle {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+}
+/* The degrees under a reserve's weather, and the wind flag on SMHI's scale: hard wind, storm, hurricane. */
+.hub-svg .reserve .degrees {
+  font: 600 9px var(--font);
+  text-anchor: middle;
+  fill: var(--text);
+  stroke: var(--surface);
+  stroke-width: 2.5px;
+  paint-order: stroke;
+}
+.hub-svg .wind-warning {
+  --wind: #e0a100;
+}
+.hub-svg .wind-warning.storm {
+  --wind: #e8590c;
+}
+.hub-svg .wind-warning.hurricane {
+  --wind: #e03131;
+}
+.hub-svg .wind-warning .pole {
+  stroke: var(--text);
+  stroke-width: 1.2;
+}
+.hub-svg .wind-warning .flag {
+  fill: var(--wind);
+  stroke: var(--surface);
+  stroke-width: 0.6;
+  transform-box: fill-box;
+  transform-origin: left center;
+}
+.hub-svg .wind-warning.storm .flag,
+.hub-svg .wind-warning.hurricane .flag {
+  animation: flutter 0.9s ease-in-out infinite alternate;
+}
+@keyframes flutter {
+  to {
+    transform: scaleX(0.75) skewY(6deg);
+  }
+}
+.hub-wind {
+  margin: 0;
+  font-weight: 600;
+  color: color-mix(in srgb, #ea580c 70%, var(--text));
+}
+.hub-wind::before {
+  content: '⚑ ';
+}
+.reserve-weather.warning {
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hub-svg .wind-warning .flag,
+  .hub-svg .wild.rare .halo,
+  .hub-svg .reserve .ring,
+  .hub-svg .reserve .pulse,
+  .hub-svg .wander,
+  .hub-svg .flash .badge,
+  .hub-svg .flash .halo,
+  .species-norrskensvarg *,
+  .species-stjarnuggla *,
+  .species-regnbagsgadda *,
+  .species-frostalg *,
+  .species-dimrav *,
+  .species-manmal * {
+    animation: none !important;
+  }
+  .hub-svg .wild {
+    transition: none;
+  }
+}
+
+.reserve-details .badge-own {
+  margin-left: var(--space-s);
+  background: var(--focus);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.hub-head {
+  display: grid;
+  gap: 0.25rem;
+}
+.hub-head h1,
+.hub-head p {
+  margin: 0;
+}
+.hub-live {
+  color: var(--accent);
+  font-weight: 600;
+}
+.hub-live:not(:empty)::before {
+  content: '';
+  display: inline-block;
+  width: 0.6em;
+  height: 0.6em;
+  margin-right: 0.4em;
+  border-radius: 50%;
+  background: currentColor;
+  animation: glow 2s ease-in-out infinite;
+}
+.residents {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: var(--space-s);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.residents li {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  font-size: 0.875rem;
+}
+.residents creature-art {
+  width: 4.5rem;
+}
+.hub-news .hub-log {
+  max-height: 22rem;
+}
+.hub-log .event {
+  padding: 0.2rem 0.4rem;
+  border-left: 3px solid var(--border);
+  border-radius: 0.2rem;
+}
+.hub-log .event.reserve {
+  border-color: var(--focus);
+}
+.hub-log .event.wild {
+  border-color: var(--accent);
+}
+.hub-log .event.caught {
+  border-color: #c77d2e;
+}
+.hub-log .event.trophy {
+  border-color: #e0a100;
+}
+.hub-log .event.fresh {
+  animation: arrive 3s ease-out;
+}
+.hub-all summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.hub-all .hub-list {
+  margin-top: var(--space-s);
+}
+@keyframes arrive {
+  from {
+    background: color-mix(in srgb, var(--focus) 25%, transparent);
+    transform: translateX(-0.5rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hub-live::before,
+  .hub-log .event.fresh {
+    animation: none !important;
+  }
+}
+
+/* The leaderboard page (#/leaderboard) and the "Your rank" card on the hub page. */
+.table-scroll {
+  overflow-x: auto;
+}
+.leaderboard-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.leaderboard-table th,
+.leaderboard-table td {
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  white-space: nowrap;
+}
+.leaderboard-table thead th {
+  font-size: 0.85rem;
+  vertical-align: bottom;
+}
+.leaderboard-table thead th.verified {
+  border-top: 3px solid var(--accent);
+}
+.leaderboard-table thead th.reported {
+  border-top: 3px dashed var(--muted);
+}
+.leaderboard-table tr.own {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.leaderboard-table tr.inactive {
+  color: var(--muted);
+}
+.leaderboard-table tr.details td {
+  white-space: normal;
+  background: var(--surface);
+}
+.leaderboard span.verified {
+  border-bottom: 3px solid var(--accent);
+}
+.leaderboard span.reported {
+  border-bottom: 3px dashed var(--muted);
+}
+/* The two reserve tables are dense, like a departure board, with the place and the name kept in view when the table
+   scrolls sideways (a phone). */
+.leaderboard-panel .leaderboard-table {
+  font-size: 0.92rem;
+}
+.leaderboard-panel .leaderboard-table th,
+.leaderboard-panel .leaderboard-table td {
+  padding: 0.22rem 0.45rem;
+}
+.leaderboard-panel .leaderboard-table tbody tr:nth-child(even):not(.own, .details, .gap) {
+  background: color-mix(in srgb, var(--text) 3%, transparent);
+}
+.leaderboard-panel .leaderboard-table .place {
+  position: sticky;
+  left: 0;
+  width: 2.6rem;
+  min-width: 2.6rem;
+  text-align: right;
+  background: var(--surface);
+  z-index: 1;
+}
+.leaderboard-panel .leaderboard-table tr > :nth-child(2) {
+  position: sticky;
+  left: 2.6rem;
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--surface);
+  box-shadow: 1px 0 0 var(--border);
+  z-index: 1;
+}
+.leaderboard-panel .leaderboard-table tr.own > .place,
+.leaderboard-panel .leaderboard-table tr.own > :nth-child(2) {
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+}
+.leaderboard-panel .leaderboard-table tr.details > td,
+.leaderboard-panel .leaderboard-table tr.gap > td {
+  position: static;
+  max-width: none;
+  box-shadow: none;
+}
+.leaderboard-table tr.gap td {
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.leaderboard-table tr.jumped {
+  animation: jumped 1.6s ease-out;
+}
+@keyframes jumped {
+  from {
+    outline: 3px solid var(--focus);
+    outline-offset: -3px;
+  }
+}
+.leaderboard-tools {
+  align-items: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .leaderboard-table tr.jumped {
+    animation: none;
+  }
+}
+
+/* The two tables, verified and reported: side by side when the page has room, else one at a time with a switch. */
+.leaderboard-reserves {
+  container-type: inline-size;
+  display: grid;
+  gap: var(--gap);
+}
+.leaderboard-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+  align-items: start;
+}
+.leaderboard-panel h2 {
+  margin: 0;
+}
+.leaderboard-panel > p {
+  margin: 0;
+}
+/* The switch between the two tables: a small segmented control, not tabs, so it does not look like Reserves/Creatures. */
+.leaderboard-switch {
+  display: inline-flex;
+  width: fit-content;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px;
+  background: var(--surface);
+}
+.leaderboard-switch button {
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+  border-radius: 999px;
+  padding: 0.2rem 0.9rem;
+  font-size: 0.9rem;
+}
+.leaderboard-switch button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 15%, var(--surface));
+  color: var(--text);
+  font-weight: 600;
+}
+/* After the switch's own rules, so that hiding it wins: a container query adds no weight to a rule. */
+@container (min-width: 82rem) {
+  .leaderboard-switch {
+    display: none;
+  }
+  .leaderboard-panels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width: 81.99rem) {
+  [data-shown='verified'] .leaderboard-panel.reported,
+  [data-shown='reported'] .leaderboard-panel.verified {
+    display: none;
+  }
+}
+/* The details of a reserve: a small board of tiles under its row. */
+.leaderboard-board {
+  position: sticky;
+  left: 0;
+  max-width: min(55rem, calc(100vw - 3rem));
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.4rem 0;
+}
+.leaderboard-board-head {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 0.8rem;
+}
+.leaderboard .badge {
+  display: inline-block;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.leaderboard .status.active {
+  color: var(--accent);
+}
+.leaderboard .status {
+  color: var(--muted);
+}
+.leaderboard-tiles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+  gap: 0.5rem;
+}
+.leaderboard-tiles .tile {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 0.1rem 0.4rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.leaderboard-tiles .tile.verified {
+  border-top: 3px solid var(--accent);
+}
+.leaderboard-tiles .tile.reported {
+  border-top: 3px dashed var(--muted);
+}
+.leaderboard-tiles .tile-label {
+  grid-column: 1 / -1;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.leaderboard-tiles .tile-value {
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+.leaderboard-creatures {
+  display: grid;
+  gap: var(--gap);
+}
+.hub-rank-place {
+  font-size: 1.25rem;
+}
+.leaderboard-creatures .leaderboard-table {
+  table-layout: fixed;
+}
+.leaderboard-creatures .leaderboard-table th:first-child {
+  width: 2.5rem;
+}
+/* The podium above the tables: the best three, the first in the middle and highest. */
+.podium {
+  margin: 0;
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+}
+leader-podium {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0.4rem;
+  width: min(100%, 30rem);
+  margin-inline: auto;
+  --gold: #d4a017;
+  --silver: #a8b0b8;
+  --bronze: #b0703a;
+}
+.podium-place {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  gap: 0.15rem;
+  text-align: center;
+}
+.podium-medal {
+  width: 2.4rem;
+}
+.place-1 .podium-medal {
+  width: 3rem;
+}
+.podium-medal .ribbon {
+  fill: var(--accent);
+}
+.podium-medal .disc {
+  fill: var(--medal);
+}
+.podium-medal .rim {
+  fill: none;
+  stroke: color-mix(in srgb, var(--medal) 60%, #fff);
+  stroke-width: 1.5;
+}
+.podium-medal text,
+.podium-step text {
+  font: 700 15px var(--font);
+  fill: #1a1a1a;
+}
+.podium-step text {
+  font-size: 26px;
+  fill: color-mix(in srgb, var(--medal) 30%, var(--text));
+}
+leader-podium .gold {
+  --medal: var(--gold);
+}
+leader-podium .silver {
+  --medal: var(--silver);
+}
+leader-podium .bronze {
+  --medal: var(--bronze);
+}
+.podium-figure {
+  width: 100%;
+  max-width: 6.5rem;
+}
+.place-1 .podium-figure {
+  max-width: 8rem;
+}
+.podium-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.podium-place.own .podium-name::after {
+  content: ' (yours)';
+  font-weight: 400;
+  color: var(--muted);
+}
+.podium-detail {
+  font-size: 0.8rem;
+}
+.podium-step {
+  width: 100%;
+  display: block;
+  transform-origin: bottom;
+  animation: podium-rise 0.6s ease-out both;
+}
+.place-2 .podium-step {
+  animation-delay: 0.15s;
+}
+.place-3 .podium-step {
+  animation-delay: 0.3s;
+}
+.podium-step .block {
+  fill: color-mix(in srgb, var(--medal) 55%, var(--surface));
+}
+.podium-step .top {
+  fill: var(--medal);
+}
+.podium-place.own .podium-step .block {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+@keyframes podium-rise {
+  from {
+    transform: scaleY(0.1);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .podium-step {
+    animation: none;
+  }
+}
+
+.hub-list li.hidden {
+  list-style: none;
+  color: var(--muted);
+}
+
+/* The trophy shelf under the map: a picture per rare species spotted. */
+.trophy-shelf {
+  border-top: 1px solid var(--border);
+  padding-top: 0.75rem;
+}
+.trophy-shelf h3 {
+  font-size: 1rem;
+  margin: 0;
+}
+.trophy-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+}
+.trophy-list li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  width: 8rem;
+  font-size: 0.85rem;
+}
+.trophy-list creature-art {
+  width: 5.5rem;
+  filter: drop-shadow(0 0 6px #e0a100);
+}

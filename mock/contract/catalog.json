@@ -1,0 +1,64 @@
+{
+  "habitatTypes": [
+    {
+      "id": "bog",
+      "name": "Wet bog",
+      "capacity": 4,
+      "description": "A soft, quiet bog with pools of dark water and hummocks of moss. Mist gathers here early. The keepers say the reserve began here: the first creature arrived on a foggy morning and never left. Boardwalks cross it, but nobody walks fast."
+    },
+    {
+      "id": "lake",
+      "name": "Clear lake",
+      "capacity": 3,
+      "description": "A cold, deep lake with a stony shore. Sound carries far across the water. Every spring the ice breaks up with a deep groan, and the keepers swear the lake is clearing its throat. A good place for those who like to sing, or to listen."
+    },
+    {
+      "id": "forest",
+      "name": "Old spruce forest",
+      "capacity": 5,
+      "description": "Tall, dark spruces over a floor of needles and berries. Plenty of hiding places. Berries ripen along the paths all summer, left there, some say, on purpose. Stand still long enough and the forest starts to feel like it is watching you, kindly."
+    }
+  ],
+  "species": [
+    {
+      "id": "nacken",
+      "name": "Näcken",
+      "temper": "dreamy",
+      "food": "fish",
+      "likes": "rain",
+      "habitatTypes": ["lake", "bog"],
+      "incompatibleWith": ["lindorm"],
+      "description": "A river spirit that plays its fiddle on the lake shore and loves a rainy evening. Dreamy and easily startled by anything with scales and a temper. It plays its saddest tunes just before the rain, and goes silent the moment a lindorm is near."
+    },
+    {
+      "id": "skogsra",
+      "name": "Skogsrået",
+      "temper": "playful",
+      "food": "berries",
+      "likes": "mist",
+      "habitatTypes": ["forest", "bog"],
+      "incompatibleWith": [],
+      "description": "A forest keeper with a mossy cloak who hides among the trees and leaves berries on the path. Playful, and happiest when mist hangs between the spruces. It is rarely seen, only as a flicker between the trunks. Visitors often find a small pile of berries on the path and nobody to thank."
+    },
+    {
+      "id": "lindorm",
+      "name": "Lindormen",
+      "temper": "territorial",
+      "food": "meat",
+      "likes": "warmth",
+      "habitatTypes": ["bog", "forest"],
+      "incompatibleWith": ["nacken"],
+      "description": "A long, warm-blooded serpent that suns itself on bare rock and guards its patch fiercely. It will not share a habitat with creatures that sing. It has lived here longer than any keeper, and nobody dares ask its age. The keepers have learned to give it a corner of its own."
+    },
+    {
+      "id": "backahast",
+      "name": "Bäckahästen",
+      "temper": "gentle",
+      "food": "grass",
+      "likes": "cold",
+      "habitatTypes": ["lake", "forest"],
+      "incompatibleWith": [],
+      "description": "A pale horse that lives by streams and lakes and grazes at the water's edge. Gentle, and at its best when the air is cold and still. Visitors are asked to admire it from a distance: it melts into the stream if anyone tries to climb on its back."
+    }
+  ]
+}

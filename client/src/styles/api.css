@@ -1,0 +1,87 @@
+.api-op {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.api-op summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+  align-items: center;
+  padding: var(--space-s);
+  cursor: pointer;
+}
+
+.api-op.locked {
+  border-style: dashed;
+}
+
+.api-op .summary-text {
+  flex: 1 1 12rem;
+  color: var(--muted);
+}
+
+.api-detail {
+  padding: var(--space-s) var(--space-m) var(--space-m);
+  border-top: 1px solid var(--border);
+}
+
+.api-detail h4 {
+  margin: 0 0 0.25rem;
+}
+
+.api-detail pre {
+  margin: 0.25rem 0 0;
+  padding: var(--space-s);
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.api-description {
+  white-space: pre-line;
+}
+
+.method {
+  min-width: 4.5rem;
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.3rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.method-get {
+  color: var(--muted);
+}
+
+.method-post,
+.method-put,
+.method-patch {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.method-delete {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.badge {
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.badge-used {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.badge-locked {
+  border-style: dashed;
+}
