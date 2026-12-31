@@ -6,8 +6,43 @@ import { unprocessable } from './errors.js'
  * caller first): unknown_habitat, habitat_full, incompatible_species, wrong_habitat.
  * Returns the species so the caller does not look it up twice.
  */
-export async function checkPlacement() {
-  throw new Error('Not implemented yet [05-20]: check where the creature may live')
+
+export async function checkPlacement(db, { reserveId, speciesId, habitatId }) {
+  const species = findSpecies(speciesId)
+
+  const habitat = await db.collection('habitats').findOne({
+    id: habitatId,
+    reserveId,
+  })
+
+  if (!habitat) {
+    throw unprocessable('unknown_habitat', 'There is no such habitat in this reserve.')
+  }
+
+  const residents = await db.collection('creatures').find({ habitatId }).toArray()
+
+  if (residents.length >= findHabitatType(habitat.type).capacity) {
+    throw unprocessable('habitat_full', 'The habitat is full.')
+  }
+
+  const clash = residents.some(
+    (resident) =>
+      species.incompatibleWith.includes(resident.speciesId) ||
+      findSpecies(resident.speciesId)?.incompatibleWith.includes(speciesId)
+  )
+
+  if (clash) {
+    throw unprocessable(
+      'incompatible_species',
+      'A species in the habitat does not tolerate this one.'
+    )
+  }
+
+  if (!species.habitatTypes.includes(habitat.type)) {
+    throw unprocessable('wrong_habitat', 'The species does not suit this type of habitat.')
+  }
+
+  return species
 }
 
 export function checkSpecies(speciesId) {

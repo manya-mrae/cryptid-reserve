@@ -15,12 +15,36 @@ export const caredMinutes = (hunger60, minutes, rate) =>
   hunger60 < CARED_BELOW60 ? Math.min(minutes, Math.ceil((CARED_BELOW60 - hunger60) / rate)) : 0
 
 // Until 05-30 time does not pass: hunger stays where it was stored (50 for a new creature).
-export const likesMet = () => false
 
-export const rateFor = () => 0
+export function likesMet(likes, weather) {
+  switch (likes) {
+    case 'rain':
+      return weather.condition === 'rain'
+    case 'mist':
+      return weather.condition === 'mist'
+    case 'warmth':
+      return weather.temperatureC >= 15
+    case 'cold':
+      return weather.temperatureC <= 0
+    default:
+      return false
+  }
+}
 
-export function advance({ hunger60, updatedAt, careMinutes = 0 }) {
-  return { hunger60, updatedAt, careMinutes }
+export const rateFor = (species, weather) => (likesMet(species.likes, weather) ? 3 : 5)
+
+export function advance({ hunger60, updatedAt, careMinutes = 0 }, now, rate) {
+  const minutes = Math.floor((now.getTime() - updatedAt.getTime()) / MINUTE_MS)
+
+  if (minutes < 1) {
+    return { hunger60, updatedAt, careMinutes }
+  }
+
+  return {
+    hunger60: Math.min(MAX_HUNGER60, hunger60 + minutes * rate),
+    updatedAt: new Date(updatedAt.getTime() + minutes * MINUTE_MS),
+    careMinutes: careMinutes + caredMinutes(hunger60, minutes, rate),
+  }
 }
 
 export const strengthOf = (careMinutes = 0) => Math.min(100, Math.floor(careMinutes / 60))

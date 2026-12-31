@@ -18,15 +18,36 @@ export function conditionOf(symbol) {
   return null
 }
 
-const todo = () => {
-  throw new Error("Not implemented yet [06-10]: fetch SMHI and map it to the contract's weather")
+/** The first forecast entry at or after `now`. */
+
+export const pickEntry = (timeSeries, now) =>
+  timeSeries.find((entry) => new Date(entry.time).getTime() >= now.getTime())
+
+export function toWeather(entry) {
+  const { symbol_code: symbol, air_temperature: temperature, wind_speed: wind } = entry.data
+
+  const condition = conditionOf(symbol)
+
+  if (condition === null || temperature === MISSING || wind === MISSING) {
+    return null
+  }
+
+  return {
+    condition,
+    temperatureC: temperature,
+    windMs: wind,
+    observedAt: entry.time,
+  }
 }
 
-/** The first forecast entry at or after `now`. */
-export const pickEntry = todo
+export async function fetchForecast(baseUrl, { lat, lon }, signal) {
+  const url = `${baseUrl}/api/category/snow1g/version/1/geotype/point/lon/${lon}/lat/${lat}/data.json`
 
-/** Our weather from one forecast entry, or null when something we need is missing. */
-export const toWeather = todo
+  const response = await fetch(url, { signal })
 
-/** The forecast's entries for a location. Throws when SMHI cannot be reached or answers with an error. */
-export const fetchForecast = todo
+  if (!response.ok) {
+    throw new Error(`SMHI answered ${response.status}`)
+  }
+
+  return (await response.json()).timeSeries
+}

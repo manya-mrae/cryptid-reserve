@@ -1,21 +1,31 @@
 import bcrypt from 'bcrypt'
+import { nextId } from './db.js'
 
-// Until 04-30 the only user is owner/owner, kept in memory.
-const OWNER = {
-  id: 1,
-  username: 'owner',
-  passwordHash: bcrypt.hashSync('owner', 10),
-  reserveName: 'Valley of Mists',
+async function withReserveName(db, user) {
+  if (!user) {
+    return null
+  }
+
+  const reserve = await db.collection('reserves').findOne({ userId: user.id })
+
+  return { ...user, reserveName: reserve?.name }
 }
 
 export async function findUser(db, username) {
-  return username === OWNER.username ? OWNER : null
+  return withReserveName(db, await db.collection('users').findOne({ username }))
 }
 
 export async function findUserById(db, id) {
-  return id === OWNER.id ? OWNER : null
+  return withReserveName(db, await db.collection('users').findOne({ id }))
 }
 
-export async function createUser() {
-  throw new Error('Not implemented yet [04-30]: createUser should insert the user in MongoDB')
+export async function createUser(db, { username, password }) {
+  const user = { id: await nextId(db, 'users'), username }
+
+  await db.collection('users').insertOne({
+    ...user,
+    passwordHash: await bcrypt.hash(password, 10),
+  })
+
+  return user
 }
